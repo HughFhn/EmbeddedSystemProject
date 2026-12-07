@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "author": "Anonymous maker",
+  "editor": "wokwi",
+  "parts": [
+    { "id": "esp", "type": "board-esp32-devkit-c-v4", "top": 0, "left": 0, "attrs": { "builder": "esp-idf" } },
+    { "id": "servo1", "type": "wokwi-servo", "top": -40, "left": 200, "attrs": {} },
+    { "id": "btn1", "type": "wokwi-pushbutton", "top": 180, "left": 200, "attrs": { "color": "red", "label": "E-STOP" } }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+    [ "servo1:PWM", "esp:18", "orange", [] ],
+    [ "servo1:V+", "esp:5V", "red", [] ],
+    [ "servo1:GND", "esp:GND.2", "black", [] ],
+    [ "btn1:1.l", "esp:4", "green", [] ],
+    [ "btn1:2.l", "esp:GND.3", "black", [] ]
+  ]
+}
