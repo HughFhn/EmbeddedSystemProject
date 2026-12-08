@@ -1,0 +1,17 @@
+menu "Timing instrumentation (rt_timing)"
+
+    config RT_TIMING
+        bool "Timing hooks, timing pins and statistics"
+        default n
+
+    config RT_TIMING_LOAD
+        bool "Low-priority overload test in alternating OFF/ON windows"
+        depends on RT_TIMING
+        default n
+
+    config RT_TIMING_LOAD_WINDOW_S
+        int "Load window length (s)"
+        depends on RT_TIMING_LOAD
+        default 60
+
+endmenu

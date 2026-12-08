@@ -100,15 +100,20 @@ The design follows `LECTURE_CONTEXT.md` L5-L10 and L16: bounded buffers, one own
 | Machine `safety` | 5 | Semaphore from the ISR | 3072 bytes | Log the press once |
 | Machine `servo` | 4 | Every 50 ms | 3072 bytes | Sole writer of the servo PWM; checks the latch and NEAR mailbox each step |
 | Machine `proximity` | 3 | Observation or 100 ms receive timeout | 4096 bytes | Sole owner of 16-slot table, filtering, hysteresis, expiry, LED outputs, NEAR mailbox and report snapshots |
-| Machine `console` | 1 | Snapshot ready, about once per second | 4096 bytes | Print each active tag, diagnostics and E-stop state; stack margins about every 10 s |
+| Machine `console` | 1 | Snapshot ready, about once per second | 4096 bytes | Print each active tag, diagnostics and E-stop state; stack margins about every 10 s, plus `RT` statistics in the timing build |
+| Machine `load0`, `load1` (timing build only) | 1 | 60 s OFF/ON windows | 3072 bytes | Overload test; one pinned to each core |
 
-Priorities follow urgency: E-stop, the 50 ms actuator, proximity, then logging; all below the SDK Wi-Fi task. Tasks are unpinned, so a lower-priority task can still run on the other core.
+Priorities follow urgency: E-stop, the 50 ms actuator, proximity, then logging; all below the SDK Wi-Fi task. The control and console tasks are unpinned, so a lower-priority task can still run on the other core; the timing build's load tasks are pinned, one per core.
 
-`machine_main.c` only does startup: E-stop first (so a held or early press latches before the servo output exists), then the reset-reason log, outputs, queues, tasks and the radio last.
+`machine_main.c` only does startup: E-stop first (so a held or early press latches before the servo output exists), then the reset-reason log, outputs, queues, tasks and the radio last. The timing build also sets its timing pins low right after the E-stop and starts its load tasks after the other tasks.
 
 The receive callback is task context, so it uses `xQueueSend`, not `FromISR`. Its 64-item observation queue discards the newest sample on overflow and counts it in `rx_dropped`. A one-item report mailbox overwrites old snapshots if the console is slow. `table_full` counts observations from additional tags when all 16 slots are occupied; existing tags remain tracked and expired slots can be reused. Both counters are cumulative since boot. There is no per-packet heap allocation, busy-waiting or console work in the callback. Startup failure is reported through `ESP_ERROR_CHECK`; NVS is not automatically erased.
 
-The 100 ms expiry check and 1 s reporting period are intended software intervals, not measured deadline guarantees. Radio losses and CPU scheduling add latency. Stack sizes are starting allocations: the console logs `stack task=<name> min_free=<n> bytes` (lowest since the task started) alongside a console report about every 10 s, but margins are not yet recorded. Still to do from the spec: bidirectional command queues, host commands (including an E-stop reset) and timing/resource evidence.
+The 100 ms expiry check and 1 s reporting period are intended software intervals, not measured deadline guarantees. Radio losses and CPU scheduling add latency. Stack sizes are starting allocations: the console logs `stack task=<name> min_free=<n> bytes` (lowest since the task started) alongside a console report about every 10 s, but margins are not yet recorded. Still to do from the spec: bidirectional command queues, host commands (including an E-stop reset), timing measurements on the board and the resource summary. Simulated timing is done; see [Timing evidence](#timing-evidence).
+
+### Timing evidence
+
+See [`docs/timing.md`](docs/timing.md): bounds, simulated results (board measurements still to do), and how to build and run the timing build (`machine_esp/sdkconfig.timing`). The normal build is unchanged.
 
 ### Bench checks
 

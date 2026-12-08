@@ -5,6 +5,7 @@
 #include "esp_log.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "rt_timing.h"
 
 #define ESTOP_GPIO GPIO_NUM_4
 
@@ -22,6 +23,7 @@ static bool held_at_boot;             /* Written in estop_init before the safety
 static void estop_isr(void *arg)
 {
     (void)arg;
+    rt_timing_estop_isr();
     atomic_store(&latched, true); /* Plain store: safe in an ISR. */
     BaseType_t higher_prio_woken = pdFALSE;
     xSemaphoreGiveFromISR(estop_sem, &higher_prio_woken);

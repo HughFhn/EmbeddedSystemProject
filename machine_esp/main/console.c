@@ -6,6 +6,7 @@
 #include "freertos/task.h"
 #include "estop.h"
 #include "proximity.h"
+#include "rt_timing.h"
 
 /* Stack margins are reported at most this often. The first report is one
  * full period after the console starts, by which time app_main has long
@@ -55,6 +56,7 @@ static void console_task(void *arg)
         if (xTaskGetTickCount() - last_stack_report >= stack_period) {
             last_stack_report = xTaskGetTickCount();
             report_stack_margins();
+            rt_timing_report();
         }
         int count = 0;
         for (int i = 0; i < MAX_TAGS; ++i) {

@@ -5,6 +5,7 @@
 #include "esp_timer.h"
 #include "freertos/task.h"
 #include "proximity_radio.h"
+#include "rt_timing.h"
 
 #define TAG_TIMEOUT_US 3000000LL
 #define REPORT_PERIOD_US 1000000LL
@@ -112,9 +113,11 @@ static void proximity_task(void *arg)
     for (;;) {
         observation_t sample;
         bool received = xQueueReceive(observations, &sample, pdMS_TO_TICKS(100)) == pdTRUE;
+        rt_timing_proximity_wake();
         int64_t now = esp_timer_get_time();
         for (int i = 0; i < MAX_TAGS; ++i) {
             if (state.tags[i].active && now - state.tags[i].last_seen_us >= TAG_TIMEOUT_US) {
+                rt_timing_tag_expired(now - state.tags[i].last_seen_us);
                 state.tags[i].active = false;
             }
         }
@@ -134,6 +137,7 @@ static void proximity_task(void *arg)
         update_leds(any_active, any_near);
         /* Publish every loop (<=100 ms) so the servo can detect a stalled publisher. */
         const near_status_t status = {.any_near = any_near, .published_us = now};
+        rt_timing_proximity_done(any_near); /* Before publishing, so the servo cannot see NEAR first. */
         xQueueOverwrite(near_mailbox, &status);
 
         if (now >= next_report) {

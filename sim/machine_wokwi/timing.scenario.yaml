@@ -1,0 +1,82 @@
+# Timing run (requirement 7) against build_timing/. Commands: docs/timing.md.
+# The same sequence runs in the load-off window and the load-on window (60 s each,
+# OFF first). Press-triggered log lines are awaited while the button is held:
+# wait-serial only sees text printed after it starts.
+name: 'machine_esp timing'
+version: 1
+author: 'EmbeddedSystemProject'
+
+steps:
+  # ---- Baseline window (load OFF) ----
+  - wait-serial: 'load OFF'
+  - set-control: { part-id: pot_rssi, name: position, value: 0 }
+  - set-control: { part-id: btn_tag, name: pressed, value: 1 }
+  - wait-serial: 'fake tag present'
+  - set-control: { part-id: btn_tag, name: pressed, value: 0 }
+  - wait-serial: 'state=FAR'
+  - delay: 3s
+
+  - set-control: { part-id: pot_rssi, name: position, value: 1 }
+  - wait-serial: 'state=NEAR'
+  - set-control: { part-id: pot_rssi, name: position, value: 0 }
+  - wait-serial: 'state=FAR'
+  - delay: 6s
+  - set-control: { part-id: pot_rssi, name: position, value: 1 }
+  - wait-serial: 'state=NEAR'
+  - set-control: { part-id: pot_rssi, name: position, value: 0 }
+  - wait-serial: 'state=FAR'
+  - delay: 6s
+  - set-control: { part-id: pot_rssi, name: position, value: 1 }
+  - wait-serial: 'state=NEAR'
+  - set-control: { part-id: pot_rssi, name: position, value: 0 }
+  - wait-serial: 'state=FAR'
+  - delay: 6s
+
+  - set-control: { part-id: pot_rssi, name: position, value: 1 }
+  - wait-serial: 'state=NEAR'
+  - set-control: { part-id: btn_tag, name: pressed, value: 1 }
+  - wait-serial: 'fake tag absent'
+  - set-control: { part-id: btn_tag, name: pressed, value: 0 }
+  - wait-serial: 'active_tags=0/16'
+  - delay: 6s
+
+  # ---- Loaded window (load ON) ----
+  - wait-serial: 'load ON'
+  - set-control: { part-id: pot_rssi, name: position, value: 0 }
+  - set-control: { part-id: btn_tag, name: pressed, value: 1 }
+  - wait-serial: 'fake tag present'
+  - set-control: { part-id: btn_tag, name: pressed, value: 0 }
+  - wait-serial: 'state=FAR'
+  - delay: 3s
+
+  - set-control: { part-id: pot_rssi, name: position, value: 1 }
+  - wait-serial: 'state=NEAR'
+  - set-control: { part-id: pot_rssi, name: position, value: 0 }
+  - wait-serial: 'state=FAR'
+  - delay: 6s
+  - set-control: { part-id: pot_rssi, name: position, value: 1 }
+  - wait-serial: 'state=NEAR'
+  - set-control: { part-id: pot_rssi, name: position, value: 0 }
+  - wait-serial: 'state=FAR'
+  - delay: 6s
+  - set-control: { part-id: pot_rssi, name: position, value: 1 }
+  - wait-serial: 'state=NEAR'
+  - set-control: { part-id: pot_rssi, name: position, value: 0 }
+  - wait-serial: 'state=FAR'
+  - delay: 6s
+
+  - set-control: { part-id: pot_rssi, name: position, value: 1 }
+  - wait-serial: 'state=NEAR'
+  - set-control: { part-id: btn_tag, name: pressed, value: 1 }
+  - wait-serial: 'fake tag absent'
+  - set-control: { part-id: btn_tag, name: pressed, value: 0 }
+  - wait-serial: 'active_tags=0/16'
+  - delay: 6s
+
+  # ---- E-stop (still in the loaded window) ----
+  - set-control: { part-id: btn1, name: pressed, value: 1 }
+  - wait-serial: 'E-STOP pressed'
+  - set-control: { part-id: btn1, name: pressed, value: 0 }
+  # Wait for the next 10 s timing report, which includes the E-stop figure.
+  - wait-serial: 'stat=estop_to_hold'
+  - delay: 1s

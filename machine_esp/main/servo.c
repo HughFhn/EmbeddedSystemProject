@@ -8,6 +8,7 @@
 #include "freertos/task.h"
 #include "estop.h"
 #include "proximity.h"
+#include "rt_timing.h"
 
 #define SERVO_GPIO GPIO_NUM_18
 #define SERVO_FREQ_HZ 50                   /* standard hobby servo: 20 ms period */
@@ -113,7 +114,10 @@ static void servo_task(void *arg)
         if (xTaskDelayUntil(&last_release, period) == pdFALSE) {
             last_release = xTaskGetTickCount();
         }
-        if (!must_hold()) {
+        rt_timing_servo_release(SWEEP_PERIOD_MS * 1000);
+        const bool hold = must_hold();
+        rt_timing_servo_decision(hold);
+        if (!hold) {
             /* No need to track whether the write was skipped: a skip means the
              * E-stop latched, and nothing moves the servo again until reboot. */
             angle += step;
@@ -122,6 +126,7 @@ static void servo_task(void *arg)
                 step = -step; /* Reverse at each end. Angle and direction survive a hold. */
             }
         }
+        rt_timing_servo_done();
     }
 }
 

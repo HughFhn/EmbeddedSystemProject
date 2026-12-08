@@ -6,6 +6,7 @@
 #include "estop.h"
 #include "proximity.h"
 #include "proximity_radio.h"
+#include "rt_timing.h"
 #include "servo.h"
 
 #define RX_QUEUE_DEPTH 64
@@ -22,6 +23,7 @@
 #define SERVO_PRIORITY 4
 #define PROXIMITY_PRIORITY 3
 #define CONSOLE_PRIORITY 1
+#define LOAD_PRIORITY 1 /* Timing build's overload test: below every control task. */
 
 /* Readable names for the boot log; the numeric value is logged too, so an
  * unlisted or future reason is still identifiable. */
@@ -52,6 +54,7 @@ void app_main(void)
     /* 1. E-stop first: its interrupt is armed and a held button latches
      *    before the servo output exists, so a held E-stop never moves it. */
     estop_init();
+    rt_timing_init();
 
     /* 2. Why did we boot? Servo current can brown out the 5 V rail, and a panic
      * or watchdog reset should be visible, not look like power-on. Logged
@@ -75,6 +78,7 @@ void app_main(void)
     proximity_start(observations, reports, near_mailbox, PROXIMITY_PRIORITY);
     console_start(reports, CONSOLE_PRIORITY);
     estop_start(SAFETY_PRIORITY);
+    rt_timing_load_start(LOAD_PRIORITY);
 
     /* 6. Radio last: the receive callback feeds an existing queue and task. */
     proximity_radio_init();

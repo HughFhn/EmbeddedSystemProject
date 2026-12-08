@@ -53,7 +53,7 @@ W (...) sim: SIMULATION BUILD: radio not started, fake tag on GPIO 27/34
 | Green LED | 13 | On when there is at least one tag and every tag is FAR. |
 | Red LED | 14 | On when any tag is NEAR. |
 | Servo | 18 | Sweeps 0-180 degrees; holds while a tag is NEAR, for 5 s after the last NEAR, or while the E-stop is latched. |
-| Logic analyzer | 18, 13, 14 | Records the servo signal and both LEDs (channels D0, D1, D2). Used by the headless test. |
+| Logic analyzer | 18, 13, 14, 4, 25, 26, 23 | Channels D0-D6: servo signal, green LED, red LED, E-stop button, and the timing build's SERVO_TICK, SERVO_HOLD and ESTOP_ISR pins. Used by the headless tests. |
 
 With no tag on, both LEDs are off and the servo sweeps. That is the firmware's normal behaviour: only a NEAR tag, stale proximity data or the E-stop holds the servo.
 
@@ -93,7 +93,7 @@ I (...) machine: active_tags=1/16 rx_dropped=0 table_full=0 estop=OK
 
 ## Headless test (wokwi-cli)
 
-`test.scenario.yaml` runs the walkthrough automatically: it presses the buttons, moves the dial, and checks the serial log and the LED pins at each step (boot with no tag, FAR, hysteresis from both sides, NEAR, back to FAR, expiry while NEAR, E-stop). It does not check the servo; the run writes the servo signal to `build/run.vcd`, which you can open in a VCD viewer such as PulseView or GTKWave.
+`test.scenario.yaml` runs the walkthrough automatically: it presses the buttons, moves the dial, and checks the serial log and the LED pins at each step (boot with no tag, FAR, hysteresis from both sides, NEAR, back to FAR, expiry while NEAR, E-stop). It does not check the servo; the run writes all seven analyzer channels, including the servo signal, to `build/run.vcd`, which you can open in a VCD viewer such as PulseView or GTKWave.
 
 It needs [`wokwi-cli`](https://github.com/wokwi/wokwi-cli) and a CI token from wokwi.com (Dashboard > CI). Put the token in the repo-root `.env` (git-ignored; see `.env.example`):
 
@@ -112,6 +112,10 @@ wokwi-cli . --scenario test.scenario.yaml --timeout 120000 \
 ```
 
 Exit code 0 and `Scenario completed successfully` mean every step passed. The simulation runs on Wokwi's servers (the firmware is uploaded), and one run uses under a minute of the monthly CI quota (50 minutes on the free plan at the time of writing).
+
+## Simulated timing (requirement 7)
+
+`timing.scenario.yaml` runs against the timing build (`build_timing/`) and `tools/timing_report.py` turns the capture and log into results. Commands and results: [`docs/timing.md`](../../docs/timing.md).
 
 ## Limits
 

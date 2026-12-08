@@ -224,6 +224,30 @@
       "esp:GND.3",
       "black",
       []
+    ],
+    [
+      "logic1:D3",
+      "esp:4",
+      "green",
+      []
+    ],
+    [
+      "logic1:D4",
+      "esp:25",
+      "gold",
+      []
+    ],
+    [
+      "logic1:D5",
+      "esp:26",
+      "purple",
+      []
+    ],
+    [
+      "logic1:D6",
+      "esp:23",
+      "gray",
+      []
     ]
   ]
 }
