@@ -1,0 +1,72 @@
+# Headless check of the machine firmware with the fake tag.
+#   wokwi-cli . --scenario test.scenario.yaml --timeout 120000 \
+#     --serial-log-file build/serial.log --vcd-file build/run.vcd
+# RSSI dial: position 0.0 = -90 dBm, 1.0 = -30 dBm, 0.625 = about -53 dBm
+# (inside the -55..-50 hysteresis band).
+# The servo (GPIO 18) is not checked here; the logic analyzer records it to
+# the VCD file for checking afterwards.
+name: 'machine_esp with fake tag'
+version: 1
+author: 'EmbeddedSystemProject'
+
+# Press-triggered log lines are awaited while the button is held:
+# wait-serial only sees text printed after it starts.
+steps:
+  # Boot: simulation build, no tag yet, both LEDs off.
+  - wait-serial: 'SIMULATION BUILD'
+  - set-control: { part-id: pot_rssi, name: position, value: 0 }
+  - wait-serial: 'active_tags=0/16 rx_dropped=0 table_full=0 estop=OK'
+  - expect-pin: { part-id: esp, name: 13, value: 0 }
+  - expect-pin: { part-id: esp, name: 14, value: 0 }
+
+  # Tag appears far away: FAR, green LED.
+  - set-control: { part-id: btn_tag, name: pressed, value: 1 }
+  - wait-serial: 'fake tag present'
+  - set-control: { part-id: btn_tag, name: pressed, value: 0 }
+  - wait-serial: 'state=FAR'
+  - expect-pin: { part-id: esp, name: 13, value: 1 }
+  - expect-pin: { part-id: esp, name: 14, value: 0 }
+
+  # Hysteresis, from FAR: dial into the band, stays FAR.
+  - set-control: { part-id: pot_rssi, name: position, value: 0.625 }
+  - delay: 6s
+  - wait-serial: 'state=FAR'
+  - expect-pin: { part-id: esp, name: 13, value: 1 }
+
+  # Tag close: NEAR, red LED (servo should hold).
+  - set-control: { part-id: pot_rssi, name: position, value: 1 }
+  - wait-serial: 'state=NEAR'
+  - expect-pin: { part-id: esp, name: 13, value: 0 }
+  - expect-pin: { part-id: esp, name: 14, value: 1 }
+
+  # Hysteresis, from NEAR: same dial position, stays NEAR.
+  - set-control: { part-id: pot_rssi, name: position, value: 0.625 }
+  - delay: 6s
+  - wait-serial: 'state=NEAR'
+  - expect-pin: { part-id: esp, name: 14, value: 1 }
+
+  # Tag moves away: FAR again (servo should resume about 5 s after last NEAR).
+  - set-control: { part-id: pot_rssi, name: position, value: 0 }
+  - wait-serial: 'state=FAR'
+  - expect-pin: { part-id: esp, name: 13, value: 1 }
+  - expect-pin: { part-id: esp, name: 14, value: 0 }
+  - delay: 7s
+
+  # Tag NEAR again, then goes silent: expires after 3 s, both LEDs off.
+  - set-control: { part-id: pot_rssi, name: position, value: 1 }
+  - wait-serial: 'state=NEAR'
+  - set-control: { part-id: btn_tag, name: pressed, value: 1 }
+  - wait-serial: 'fake tag absent'
+  - set-control: { part-id: btn_tag, name: pressed, value: 0 }
+  - wait-serial: 'active_tags=0/16'
+  - expect-pin: { part-id: esp, name: 13, value: 0 }
+  - expect-pin: { part-id: esp, name: 14, value: 0 }
+  - delay: 7s
+
+  # E-stop: latches.
+  - set-control: { part-id: btn1, name: pressed, value: 1 }
+  - wait-serial: 'E-STOP pressed'
+  - set-control: { part-id: btn1, name: pressed, value: 0 }
+  - wait-serial: 'estop=LATCHED'
+  - delay: 3s
+  - wait-serial: 'estop=LATCHED'

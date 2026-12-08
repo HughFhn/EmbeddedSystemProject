@@ -1,0 +1,229 @@
+{
+  "version": 1,
+  "author": "EmbeddedSystemProject",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "id": "esp",
+      "type": "board-esp32-devkit-c-v4",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "id": "servo1",
+      "type": "wokwi-servo",
+      "top": -60,
+      "left": 220,
+      "attrs": {}
+    },
+    {
+      "id": "btn1",
+      "type": "wokwi-pushbutton",
+      "top": 200,
+      "left": 220,
+      "attrs": {
+        "color": "red",
+        "label": "E-STOP"
+      }
+    },
+    {
+      "id": "r1",
+      "type": "wokwi-resistor",
+      "top": 100,
+      "left": -140,
+      "rotate": 0,
+      "attrs": {
+        "value": "330"
+      }
+    },
+    {
+      "id": "r2",
+      "type": "wokwi-resistor",
+      "top": 140,
+      "left": -140,
+      "rotate": 0,
+      "attrs": {
+        "value": "330"
+      }
+    },
+    {
+      "id": "led_far",
+      "type": "wokwi-led",
+      "top": 40,
+      "left": -200,
+      "attrs": {
+        "color": "green",
+        "label": "ALL FAR (13)"
+      }
+    },
+    {
+      "id": "led_near",
+      "type": "wokwi-led",
+      "top": 40,
+      "left": -250,
+      "attrs": {
+        "color": "red",
+        "label": "ANY NEAR (14)"
+      }
+    },
+    {
+      "id": "pot_rssi",
+      "type": "wokwi-potentiometer",
+      "top": -120,
+      "left": 60,
+      "attrs": {}
+    },
+    {
+      "id": "btn_tag",
+      "type": "wokwi-pushbutton",
+      "top": -80,
+      "left": -120,
+      "attrs": {
+        "color": "blue",
+        "label": "TAG ON/OFF"
+      }
+    },
+    {
+      "id": "logic1",
+      "type": "wokwi-logic-analyzer",
+      "top": 260,
+      "left": -120,
+      "attrs": {}
+    }
+  ],
+  "connections": [
+    [
+      "esp:TX",
+      "$serialMonitor:RX",
+      "",
+      []
+    ],
+    [
+      "esp:RX",
+      "$serialMonitor:TX",
+      "",
+      []
+    ],
+    [
+      "servo1:PWM",
+      "esp:18",
+      "orange",
+      []
+    ],
+    [
+      "servo1:V+",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "servo1:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "btn1:1.l",
+      "esp:4",
+      "green",
+      []
+    ],
+    [
+      "btn1:2.l",
+      "esp:GND.3",
+      "black",
+      []
+    ],
+    [
+      "esp:13",
+      "r1:2",
+      "green",
+      []
+    ],
+    [
+      "r1:1",
+      "led_far:A",
+      "green",
+      []
+    ],
+    [
+      "led_far:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:14",
+      "r2:2",
+      "red",
+      []
+    ],
+    [
+      "r2:1",
+      "led_near:A",
+      "red",
+      []
+    ],
+    [
+      "led_near:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "pot_rssi:SIG",
+      "esp:34",
+      "violet",
+      []
+    ],
+    [
+      "pot_rssi:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "pot_rssi:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "btn_tag:1.l",
+      "esp:27",
+      "blue",
+      []
+    ],
+    [
+      "btn_tag:2.l",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "logic1:D0",
+      "esp:18",
+      "orange",
+      []
+    ],
+    [
+      "logic1:D1",
+      "esp:13",
+      "green",
+      []
+    ],
+    [
+      "logic1:D2",
+      "esp:14",
+      "red",
+      []
+    ],
+    [
+      "logic1:GND",
+      "esp:GND.3",
+      "black",
+      []
+    ]
+  ]
+}
