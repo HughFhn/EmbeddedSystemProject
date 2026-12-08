@@ -8,6 +8,7 @@ Two ESP-IDF applications for the original FireBeetle ESP32:
 - `tag_esp`: flash the same firmware to every tag. Each broadcasts a five-byte ESP-NOW beacon every 250-300 ms. Its factory Wi-Fi station MAC is its unique ID; no per-tag configuration is needed.
 - `machine_esp`: receives all matching tag beacons on channel 1, tracks up to 16 tags independently and prints a snapshot every second over the USB serial console (115200 baud). It also drives a servo that stops for a latched E-stop or any NEAR tag (see [Servo and E-stop](#servo-and-e-stop)).
 - `components/proximity_radio`: shared radio setup and beacon format. No router, pairing, credentials or receiver peer list is needed. The tag registers only the broadcast peer.
+- `sim/machine_wokwi`: runs the `machine_esp` firmware in the Wokwi simulator, without hardware (see [Try it without hardware](#try-it-without-hardware)).
 
 This is one-way detection: the machine observes tags; tags do not yet know whether a machine heard them. Broadcasts are unencrypted and the project marker filters unrelated traffic; it does not authenticate a tag. The machine's servo stands in for machinery. Original `*_blink_test.c` files remain as bring-up references and are excluded from the build.
 
@@ -36,6 +37,10 @@ I (...) machine: tag=aa:bb:cc:dd:ee:01 rssi=-48 dBm filtered=-49.2 dBm state=NEA
 I (...) machine: tag=aa:bb:cc:dd:ee:02 rssi=-78 dBm filtered=-76.4 dBm state=FAR age=85 ms
 I (...) machine: active_tags=2/16 rx_dropped=0 table_full=0 estop=OK
 ```
+
+### Try it without hardware
+
+[`sim/machine_wokwi`](sim/machine_wokwi/README.md) runs the real `machine_esp` firmware, unchanged, on a simulated ESP32 in [Wokwi](https://wokwi.com) (VS Code extension or `wokwi-cli`). Only the ESP-NOW radio is replaced: a fake tag is switched on and off with a button, and a dial sets its RSSI. The LEDs, servo, E-stop and console behave as on the board. A scripted test (`test.scenario.yaml`) checks FAR, NEAR, hysteresis, tag expiry and the E-stop. The simulator does not test real radio behaviour, so tune the RSSI thresholds on hardware. See [its README](sim/machine_wokwi/README.md) for setup and controls.
 
 ### Interpreting proximity
 
