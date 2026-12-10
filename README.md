@@ -44,11 +44,26 @@ I (...) machine: active_tags=2/16 rx_dropped=0 table_full=0 estop=OK
 
 ### Interpreting proximity
 
-Less negative RSSI means a stronger received signal. RSSI is a rough proximity indicator, not a measurement in metres: orientation, people, metal and interference affect it. Each tag has its own exponential moving average: `filtered += 0.15 * (raw - filtered)`. The first sample seeds the filter. NEAR starts at -50 dBm or stronger and changes to FAR at -55 dBm or weaker; between these thresholds the previous state stays in effect to reduce flickering. A newly seen tag below -50 dBm starts FAR.
+Less negative RSSI means a stronger received signal. RSSI is a rough proximity indicator, not a measurement in metres: orientation, people, metal and interference affect it. Each tag has its own exponential moving average: `filtered += 0.15 * (raw - filtered)`. The first sample seeds the filter. NEAR starts at the threshold set by the pot (default -50 dBm) or stronger and changes to FAR 5 dB below it (default -55 dBm) or weaker; between these thresholds the previous state stays in effect to reduce flickering. A newly seen tag below the threshold starts FAR.
 
 The 5 dB gap (hysteresis) and smoothing reduce state changes caused by brief fluctuations. Thresholds apply to the filtered value, not each raw beacon. For example, a tag already NEAR stays NEAR at -52 dBm; a tag already FAR stays FAR at that same value. With roughly four beacons per second, the stronger smoothing can take a few seconds to reflect a sustained change, depending on its size. `RSSI_FILTER_ALPHA` controls the tradeoff: smaller values smooth more but respond more slowly. Persistent radio changes can still change state even when the tag is stationary; verify the thresholds in the actual setup.
 
-Thresholds are initial bench values in `machine_esp/main/proximity.c`. Record RSSI in your intended near/far positions and tune `NEAR_ENTER_DBM` and `NEAR_EXIT_DBM` there. A tag disappears from the active list after 3 seconds without a received beacon; the once-per-second console snapshot then reflects that. Missing means unknown/out of reception, not a measured safe distance. A returning tag starts with a fresh filter.
+### Threshold pot
+
+A potentiometer sets the NEAR threshold from -30 dBm (low end, tag almost touching) to -80 dBm (high end, largest stop zone); FAR is always 5 dB below it. A turn applies within 100 ms. The console's once-per-second summary shows the value in use, e.g. `near_at=-62 dBm (pot)`. Compare it with a tag's `filtered=` value to calibrate.
+
+Wiring: pot outer legs to 3.3 V and GND, wiper to GPIO 34 (ADC1; ADC2 can't be used while the radio is on). Add a 100 kΩ resistor from GPIO 34 to GND: the pin has no internal pull, and this makes a broken wiper wire read 0 V.
+
+Fail-safe: every single broken wire lands on a safe threshold.
+
+| Reading | Cause | Threshold |
+|---|---|---|
+| Near 0 V | Pot turned fully down, wiper or 3.3 V wire off, or ADC read failed | Default -50/-55 dBm; console shows `(default, pot fault)` |
+| Near 3.3 V | Pot turned fully up, or its GND wire off | Clamped to -80 dBm (largest stop zone) |
+
+The default and range are `NEAR_ENTER_DEFAULT_DBM`, `NEAR_ENTER_LOW_DBM` and `NEAR_ENTER_HIGH_DBM` in `machine_esp/main/proximity.c`.
+
+A tag disappears from the active list after 3 seconds without a received beacon; the once-per-second console snapshot then reflects that. Missing means unknown/out of reception, not a measured safe distance. A returning tag starts with a fresh filter.
 
 ### Machine LEDs
 
@@ -79,6 +94,7 @@ The servo sweeps 0 → 180 → 0 degrees in 5-degree steps every 50 ms. It holds
 |---:|---|---|
 | 4 | DO | E-stop button, other leg to GND |
 | 18 | SCK | Servo signal (50 Hz, 0.5-2.5 ms pulse) |
+| 34 | A2 | Threshold pot wiper, 100 kΩ to GND (see [Threshold pot](#threshold-pot)) |
 | 5 V/VCC, GND | | Servo power and ground |
 
 Known limits:

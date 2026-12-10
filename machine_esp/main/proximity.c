@@ -2,6 +2,7 @@
 
 #include <string.h>
 #include "driver/gpio.h"
+#include "esp_adc/adc_oneshot.h"
 #include "esp_timer.h"
 #include "freertos/task.h"
 #include "proximity_radio.h"
@@ -10,15 +11,29 @@
 #define REPORT_PERIOD_US 1000000LL
 #define ALL_FAR_LED_GPIO GPIO_NUM_13
 #define ANY_NEAR_LED_GPIO GPIO_NUM_14
-/* Starting values for bench calibration, not a distance in metres. */
-#define NEAR_ENTER_DBM (-50)
-#define NEAR_EXIT_DBM (-55)
+/* NEAR threshold, not a distance in metres. Used whenever the pot can't be
+ * trusted; bench-calibrated starting value. */
+#define NEAR_ENTER_DEFAULT_DBM (-50)
+/* FAR again only this far below the NEAR threshold, to stop flickering. */
+#define NEAR_HYSTERESIS_DB 5
+/* Threshold pot on GPIO 34. It must be ADC1: ADC2 is unusable while the radio is on. */
+#define POT_ADC_CHANNEL ADC_CHANNEL_6
+/* 12-bit readings. Every wiring fault lands on a safe value:
+ *   below POT_RAW_MIN (wiper or 3.3 V wire off; the wiper's pull-down reads 0 V,
+ *   see README) -> default threshold;
+ *   at or above POT_RAW_MAX (pot turned fully up, or its GND wire off) -> clamped
+ *   to the largest stop zone. */
+#define POT_RAW_MIN 100
+#define POT_RAW_MAX 3995
+#define NEAR_ENTER_LOW_DBM (-30)           /* at POT_RAW_MIN: tag almost touching */
+#define NEAR_ENTER_HIGH_DBM (-80)          /* at POT_RAW_MAX: largest stop zone */
 /* Lower weight damps brief RSSI spikes, at the cost of slower response. */
 #define RSSI_FILTER_ALPHA 0.15f
 
 static QueueHandle_t observations;
 static QueueHandle_t reports;
 static QueueHandle_t near_mailbox;
+static adc_oneshot_unit_handle_t pot_adc;
 static uint32_t rx_dropped;
 static portMUX_TYPE stats_lock = portMUX_INITIALIZER_UNLOCKED;
 
@@ -70,8 +85,36 @@ static void receive_beacon(const esp_now_recv_info_t *info, const uint8_t *data,
     }
 }
 
+static void pot_init(void)
+{
+    const adc_oneshot_unit_init_cfg_t unit = {.unit_id = ADC_UNIT_1};
+    ESP_ERROR_CHECK(adc_oneshot_new_unit(&unit, &pot_adc));
+    const adc_oneshot_chan_cfg_t channel = {.atten = ADC_ATTEN_DB_12, /* 0-3.3 V */
+                                            .bitwidth = ADC_BITWIDTH_12};
+    ESP_ERROR_CHECK(adc_oneshot_config_channel(pot_adc, POT_ADC_CHANNEL, &channel));
+}
+
+/* Pot position -> NEAR threshold in whole dBm. Fail safe: a failed read or a
+ * reading at the 0 V end selects the default; the top end clamps to the
+ * largest stop zone. */
+static void read_threshold(report_t *state)
+{
+    int raw;
+    if (adc_oneshot_read(pot_adc, POT_ADC_CHANNEL, &raw) != ESP_OK) {
+        raw = 0;                        /* treated like a broken wire: default */
+    }
+    state->pot_ok = raw >= POT_RAW_MIN;
+    if (raw > POT_RAW_MAX) {
+        raw = POT_RAW_MAX;
+    }
+    state->near_enter_dbm = !state->pot_ok ? NEAR_ENTER_DEFAULT_DBM
+        : NEAR_ENTER_LOW_DBM + (raw - POT_RAW_MIN) * (NEAR_ENTER_HIGH_DBM - NEAR_ENTER_LOW_DBM) /
+                                   (POT_RAW_MAX - POT_RAW_MIN);
+}
+
 static void apply_observation(report_t *state, const observation_t *sample)
 {
+    const int enter_dbm = state->near_enter_dbm;
     tag_t *match = NULL;
     tag_t *free_slot = NULL;
     for (int i = 0; i < MAX_TAGS; ++i) {
@@ -87,7 +130,7 @@ static void apply_observation(report_t *state, const observation_t *sample)
     if (!match && free_slot) {
         match = free_slot;
         *match = (tag_t){.active = true, .filtered_rssi = sample->rssi,
-                         .near = sample->rssi >= NEAR_ENTER_DBM};
+                         .near = sample->rssi >= enter_dbm};
         memcpy(match->mac, sample->mac, sizeof(match->mac));
     }
     if (!match) {
@@ -97,9 +140,9 @@ static void apply_observation(report_t *state, const observation_t *sample)
     match->rssi = sample->rssi;
     match->filtered_rssi += RSSI_FILTER_ALPHA * (sample->rssi - match->filtered_rssi);
     match->last_seen_us = sample->received_us;
-    if (match->filtered_rssi >= NEAR_ENTER_DBM) {
+    if (match->filtered_rssi >= enter_dbm) {
         match->near = true;
-    } else if (match->filtered_rssi <= NEAR_EXIT_DBM) {
+    } else if (match->filtered_rssi <= enter_dbm - NEAR_HYSTERESIS_DB) {
         match->near = false;
     }
 }
@@ -118,6 +161,7 @@ static void proximity_task(void *arg)
                 state.tags[i].active = false;
             }
         }
+        read_threshold(&state); /* A turn of the pot applies from the next beacon. */
         /* Ignore an observation that sat in the queue beyond its lifetime. */
         if (received && now - sample.received_us < TAG_TIMEOUT_US) {
             apply_observation(&state, &sample);
@@ -153,6 +197,7 @@ void proximity_start(QueueHandle_t observation_queue, QueueHandle_t report_mailb
     observations = observation_queue;
     reports = report_mailbox;
     near_mailbox = near_status_mailbox;
+    pot_init();
     ESP_ERROR_CHECK(xTaskCreate(proximity_task, "proximity", 4096, NULL, priority, NULL) == pdPASS
                     ? ESP_OK : ESP_ERR_NO_MEM);
 }
