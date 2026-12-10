@@ -11,11 +11,14 @@
 #define REPORT_PERIOD_US 1000000LL
 #define ALL_FAR_LED_GPIO GPIO_NUM_13
 #define ANY_NEAR_LED_GPIO GPIO_NUM_14
+#define WARNING_LED_GPIO GPIO_NUM_15
 /* NEAR threshold, not a distance in metres. Used whenever the pot can't be
  * trusted; bench-calibrated starting value. */
 #define NEAR_ENTER_DEFAULT_DBM (-50)
 /* FAR again only this far below the NEAR threshold, to stop flickering. */
 #define NEAR_HYSTERESIS_DB 5
+/* Yellow warns before the trigger, following the potentiometer threshold. */
+#define WARNING_MARGIN_DB 10
 /* Threshold pot on GPIO 34. It must be ADC1: ADC2 is unusable while the radio is on. */
 #define POT_ADC_CHANNEL ADC_CHANNEL_6
 /* 12-bit readings. Every wiring fault lands on a safe value:
@@ -42,8 +45,10 @@ void proximity_leds_init(void)
     /* Set output latches low before enabling the GPIO outputs. */
     ESP_ERROR_CHECK(gpio_set_level(ALL_FAR_LED_GPIO, 0));
     ESP_ERROR_CHECK(gpio_set_level(ANY_NEAR_LED_GPIO, 0));
+    ESP_ERROR_CHECK(gpio_set_level(WARNING_LED_GPIO, 0));
     const gpio_config_t led_config = {
-        .pin_bit_mask = (1ULL << ALL_FAR_LED_GPIO) | (1ULL << ANY_NEAR_LED_GPIO),
+        .pin_bit_mask = (1ULL << ALL_FAR_LED_GPIO) | (1ULL << ANY_NEAR_LED_GPIO) |
+                        (1ULL << WARNING_LED_GPIO),
         .mode = GPIO_MODE_OUTPUT,
         .pull_up_en = GPIO_PULLUP_DISABLE,
         .pull_down_en = GPIO_PULLDOWN_DISABLE,
@@ -52,15 +57,22 @@ void proximity_leds_init(void)
     ESP_ERROR_CHECK(gpio_config(&led_config));
 }
 
-static void update_leds(bool any_active, bool any_near)
+static void update_leds(bool any_active, bool any_near, bool any_warning)
 {
     /* Active-high LEDs. Switch the previous indication off first.
-     * No active tags means unknown proximity, so both LEDs stay off. */
+     * No active tags means unknown proximity, so all LEDs stay off.
+     * A triggered tag takes priority over a warning from any other tag. */
     if (any_near) {
         ESP_ERROR_CHECK(gpio_set_level(ALL_FAR_LED_GPIO, 0));
+        ESP_ERROR_CHECK(gpio_set_level(WARNING_LED_GPIO, 0));
         ESP_ERROR_CHECK(gpio_set_level(ANY_NEAR_LED_GPIO, 1));
+    } else if (any_warning) {
+        ESP_ERROR_CHECK(gpio_set_level(ALL_FAR_LED_GPIO, 0));
+        ESP_ERROR_CHECK(gpio_set_level(ANY_NEAR_LED_GPIO, 0));
+        ESP_ERROR_CHECK(gpio_set_level(WARNING_LED_GPIO, 1));
     } else {
         ESP_ERROR_CHECK(gpio_set_level(ANY_NEAR_LED_GPIO, 0));
+        ESP_ERROR_CHECK(gpio_set_level(WARNING_LED_GPIO, 0));
         ESP_ERROR_CHECK(gpio_set_level(ALL_FAR_LED_GPIO, any_active));
     }
 }
@@ -145,6 +157,12 @@ static void apply_observation(report_t *state, const observation_t *sample)
     } else if (match->filtered_rssi <= enter_dbm - NEAR_HYSTERESIS_DB) {
         match->near = false;
     }
+    const int warning_dbm = enter_dbm - WARNING_MARGIN_DB;
+    if (match->filtered_rssi >= warning_dbm) {
+        match->warning = true;
+    } else if (match->filtered_rssi <= warning_dbm - NEAR_HYSTERESIS_DB) {
+        match->warning = false;
+    }
 }
 
 static void proximity_task(void *arg)
@@ -169,13 +187,15 @@ static void proximity_task(void *arg)
 
         bool any_active = false;
         bool any_near = false;
+        bool any_warning = false;
         for (int i = 0; i < MAX_TAGS; ++i) {
             if (state.tags[i].active) {
                 any_active = true;
                 any_near |= state.tags[i].near;
+                any_warning |= state.tags[i].warning;
             }
         }
-        update_leds(any_active, any_near);
+        update_leds(any_active, any_near, any_warning);
         /* Publish every loop (<=100 ms) so the servo can detect a stalled publisher. */
         const near_status_t status = {.any_near = any_near, .published_us = now};
         xQueueOverwrite(near_mailbox, &status);

@@ -20,6 +20,7 @@ typedef struct {
     int8_t rssi;
     float filtered_rssi;
     bool near;
+    bool warning;               /* approaching the NEAR threshold, with hysteresis */
     int64_t last_seen_us;
 } tag_t;
 
@@ -39,7 +40,7 @@ typedef struct {
     int64_t published_us;
 } near_status_t;
 
-/* Drive both LED outputs low, then enable them. Call first at startup. */
+/* Drive all three LED outputs low, then enable them. Call first at startup. */
 void proximity_leds_init(void);
 
 /* Start the proximity task. It is the sole owner of the tag table and LEDs.
