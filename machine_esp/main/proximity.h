@@ -28,7 +28,8 @@ typedef struct {
     tag_t tags[MAX_TAGS];
     uint32_t rx_dropped;
     uint32_t table_full;
-    int64_t time_us;
+    int near_enter_dbm;          /* NEAR threshold in use; FAR is 5 dB below */
+    bool pot_ok;                 /* false: pot fault, default threshold in use */    int64_t time_us;
 } report_t;
 
 /* Newest-only presence status for the servo (one-item overwrite mailbox).

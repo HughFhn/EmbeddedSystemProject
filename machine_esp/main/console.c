@@ -67,8 +67,11 @@ static void console_task(void *arg)
                      MAC2STR(tag->mac), tag->rssi, (double)tag->filtered_rssi,
                      tag->near ? "NEAR" : "FAR", (report.time_us - tag->last_seen_us) / 1000);
         }
-        ESP_LOGI("machine", "active_tags=%d/%d rx_dropped=%" PRIu32 " table_full=%" PRIu32 " estop=%s",
-                 count, MAX_TAGS, report.rx_dropped, report.table_full,
+        ESP_LOGI("machine", "active_tags=%d/%d near_at=%d dBm (%s) rx_dropped=%" PRIu32
+                 " table_full=%" PRIu32 " estop=%s",
+                 count, MAX_TAGS, report.near_enter_dbm,
+                 report.pot_ok ? "pot" : "default, pot fault",
+                 report.rx_dropped, report.table_full,
                  estop_is_latched() ? "LATCHED" : "OK");
     }
 }
