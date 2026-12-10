@@ -49,8 +49,7 @@ static const char *reset_reason_name(esp_reset_reason_t reason)
 
 void app_main(void)
 {
-    /* 1. E-stop first: its interrupt is armed and a held button latches
-     *    before the servo output exists, so a held E-stop never moves it. */
+    /* 1. E-stop first, so its interrupt is armed before the servo starts. */
     estop_init();
 
     /* 2. Why did we boot? Servo current can brown out the 5 V rail, and a panic
@@ -69,8 +68,8 @@ void app_main(void)
     QueueHandle_t near_mailbox = xQueueCreate(1, sizeof(near_status_t));
     ESP_ERROR_CHECK(observations && reports && near_mailbox ? ESP_OK : ESP_ERR_NO_MEM);
 
-    /* 5. Tasks. A press since step 1 is already latched by the ISR; the
-     *    safety task only logs it. */
+    /* 5. Tasks. A press since step 1 has already stopped the servo in the
+     *    ISR; the safety task only logs it. */
     servo_start(near_mailbox, SERVO_PRIORITY);
     proximity_start(observations, reports, near_mailbox, PROXIMITY_PRIORITY);
     console_start(reports, CONSOLE_PRIORITY);

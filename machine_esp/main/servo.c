@@ -55,23 +55,20 @@ void servo_init(void)
         .speed_mode = LEDC_LOW_SPEED_MODE,
         .channel = LEDC_CHANNEL_0,
         .timer_sel = LEDC_TIMER_0,
-        /* E-stop held at boot: send no pulses at all. The servo's position is
-         * unknown, so driving it to 0 degrees would move it; with no pulses
-         * a hobby servo goes limp instead. */
-        .duty = estop_is_latched() ? 0 : angle_to_duty(0),
+        .duty = angle_to_duty(0),
         .hpoint = 0,
     };
     ESP_ERROR_CHECK(ledc_channel_config(&channel));
 }
 
-/* Writes nothing if the E-stop latched since must_hold() checked it. This
+/* Writes nothing if the E-stop was pressed since must_hold() checked it. This
  * narrows the check-then-write race but cannot close it: the E-stop ISR may
- * run on the other core and latch between this check and the LEDC write.
+ * run on the other core between this check and the LEDC write.
  * The duty is computed first to keep that gap short. */
 static void servo_set_angle(int angle)
 {
     const uint32_t duty = angle_to_duty(angle);
-    if (estop_is_latched()) {
+    if (estop_is_stopped()) {
         return;
     }
     ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, duty));
@@ -82,7 +79,7 @@ static void servo_set_angle(int angle)
  * keeps its angle. */
 static bool must_hold(void)
 {
-    if (estop_is_latched()) {
+    if (estop_is_stopped()) {
         return true;
     }
     near_status_t status;
@@ -114,7 +111,7 @@ static void servo_task(void *arg)
             last_release = xTaskGetTickCount();
         }
         if (!must_hold()) {
-            /* A skipped write (E-stop latched) still advances the angle, so
+            /* A skipped write (E-stop pressed) still advances the angle, so
              * after a reset the next write is at most one extra step on. */
             angle += step;
             servo_set_angle(angle);
