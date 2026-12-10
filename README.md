@@ -6,7 +6,7 @@ This is a repository for our Embedded Systems end of year project in which we we
 Two ESP-IDF applications for the original FireBeetle ESP32:
 
 - `tag_esp`: flash the same firmware to every tag. Each broadcasts a five-byte ESP-NOW beacon every 250-300 ms. Its factory Wi-Fi station MAC is its unique ID; no per-tag configuration is needed.
-- `machine_esp`: receives all matching tag beacons on channel 1, tracks up to 16 tags independently and prints a snapshot every second over the USB serial console (115200 baud). It also drives a servo that stops for a latched E-stop or any NEAR tag (see [Servo and E-stop](#servo-and-e-stop)).
+- `machine_esp`: receives all matching tag beacons on channel 6 (the hotspot's channel, see `PROXIMITY_CHANNEL`), tracks up to 16 tags independently and prints a snapshot every second over the USB serial console (115200 baud). It also drives a servo that stops for a latched E-stop or any NEAR tag (see [Servo and E-stop](#servo-and-e-stop)).
 - `components/proximity_radio`: shared radio setup and beacon format. No router, pairing, credentials or receiver peer list is needed. The tag registers only the broadcast peer.
 
 This is one-way detection: the machine observes tags; tags do not yet know whether a machine heard them. Broadcasts are unencrypted and the project marker filters unrelated traffic; it does not authenticate a tag. The machine's servo stands in for machinery. Original `*_blink_test.c` files remain as bring-up references and are excluded from the build.

@@ -4,6 +4,8 @@
 #include "esp_system.h"
 #include "console.h"
 #include "estop.h"
+#include "machine_status.h"
+#include "mqtt_link.h"
 #include "proximity.h"
 #include "proximity_radio.h"
 #include "servo.h"
@@ -17,10 +19,13 @@
  *               not stop lower tasks running on the other core.)
  *  servo     4  The actuator output, released every 50 ms.
  *  proximity 3  Feeds the servo; beacons only arrive every 250-300 ms.
+ *  mqtt      2  Uptime reporting and host commands; pinned to core 0 with
+ *               the Wi-Fi stack. Below every control task.
  *  console   1  Logging must never delay control. */
 #define SAFETY_PRIORITY 5
 #define SERVO_PRIORITY 4
 #define PROXIMITY_PRIORITY 3
+#define MQTT_PRIORITY 2
 #define CONSOLE_PRIORITY 1
 
 /* Readable names for the boot log; the numeric value is logged too, so an
@@ -66,13 +71,21 @@ void app_main(void)
     /* 4. All queues before any producer or consumer exists. */
     QueueHandle_t observations = xQueueCreate(RX_QUEUE_DEPTH, sizeof(observation_t));
     QueueHandle_t reports = xQueueCreate(1, sizeof(report_t));
-    QueueHandle_t near_mailbox = xQueueCreate(1, sizeof(near_status_t));
-    ESP_ERROR_CHECK(observations && reports && near_mailbox ? ESP_OK : ESP_ERR_NO_MEM);
+    /* Static: the servo and MQTT tasks keep a pointer to it. */
+    static servo_io_t servo_io;
+    servo_io.near_status = xQueueCreate(1, sizeof(near_status_t));
+    servo_io.commands = xQueueCreate(4, sizeof(machine_cmd_t));    /* host -> servo */
+    servo_io.replies = xQueueCreate(4, sizeof(cmd_reply_t));       /* servo -> host */
+    servo_io.status = xQueueCreate(1, sizeof(machine_status_t));   /* uptime timers */
+    servo_io.events = xQueueCreate(16, sizeof(machine_event_t));   /* stop/resume */
+    ESP_ERROR_CHECK(observations && reports && servo_io.near_status && servo_io.commands &&
+                    servo_io.replies && servo_io.status && servo_io.events
+                    ? ESP_OK : ESP_ERR_NO_MEM);
 
     /* 5. Tasks. A press since step 1 is already latched by the ISR; the
      *    safety task only logs it. */
-    servo_start(near_mailbox, SERVO_PRIORITY);
-    proximity_start(observations, reports, near_mailbox, PROXIMITY_PRIORITY);
+    servo_start(&servo_io, SERVO_PRIORITY);
+    proximity_start(observations, reports, servo_io.near_status, PROXIMITY_PRIORITY);
     console_start(reports, CONSOLE_PRIORITY);
     estop_start(SAFETY_PRIORITY);
 
@@ -80,4 +93,7 @@ void app_main(void)
     proximity_radio_init();
     proximity_register_receiver();
     ESP_LOGI("machine", "Listening for up to %d tags on channel %d", MAX_TAGS, PROXIMITY_CHANNEL);
+
+    /* 7. Optional uptime reporting: Wi-Fi joins on the same channel. */
+    mqtt_link_start(&servo_io, MQTT_PRIORITY);
 }

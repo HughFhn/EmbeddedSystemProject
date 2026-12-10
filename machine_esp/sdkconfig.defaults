@@ -1,1 +1,4 @@
 CONFIG_IDF_TARGET="esp32"
+# ESP-MQTT network task on core 0 with the Wi-Fi stack, away from control work
+CONFIG_MQTT_TASK_CORE_SELECTION_ENABLED=y
+CONFIG_MQTT_USE_CORE_0=y
