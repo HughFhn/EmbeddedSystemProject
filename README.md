@@ -83,7 +83,7 @@ The servo sweeps 0 → 180 → 0 degrees in 5-degree steps every 50 ms. It holds
 
 | Cause | Input | Cleared by |
 |---|---|---|
-| E-stop | Button on GPIO 4 to GND (internal pull-up, falling-edge interrupt) | Reboot only (latched) |
+| E-stop | Button on GPIO 4 to GND (internal pull-up, falling-edge interrupt) | Latched: release the E-stop, then press reset (GPIO 25). Ignored while the E-stop is held; a reset button held down needs releasing first. The board's EN button reboots everything. |
 | Presence | Any active tag NEAR | 5 s after no tag is NEAR; the sweep resumes where it stopped |
 | Stale status | No NEAR update from `proximity` in 500 ms, or none yet since boot | The next update |
 
@@ -93,6 +93,7 @@ The servo sweeps 0 → 180 → 0 degrees in 5-degree steps every 50 ms. It holds
 | GPIO | FireBeetle label | Connection |
 |---:|---|---|
 | 4 | DO | E-stop button, other leg to GND |
+| 25 | | E-stop reset button, other leg to GND (polled every 50 ms) |
 | 18 | SCK | Servo signal (50 Hz, 0.5-2.5 ms pulse) |
 | 34 | A2 | Threshold pot wiper, 100 kΩ to GND (see [Threshold pot](#threshold-pot)) |
 | 5 V/VCC, GND | | Servo power and ground |
@@ -135,7 +136,7 @@ The 100 ms expiry check and 1 s reporting period are intended software intervals
 5. Close/reopen the machine monitor without resetting the board: latest snapshots should resume. Detection needs no host connection.
 6. During normal operation check `rx_dropped=0` and `table_full=0`. With more than 16 tags, check that `table_full` rises and existing slots remain stable. To deliberately test queue overflow, temporarily slow the proximity task, then restore it and confirm drops are counted and fresh samples recover.
 7. Bring a tag NEAR (with a second tag FAR): the servo holds. Move it FAR: the sweep resumes about 5 s later from the same angle. Switch off a NEAR tag instead: it resumes about 8 s after the last beacon (3 s expiry + 5 s).
-8. Press the E-stop mid-sweep: the servo holds and `estop=LATCHED` appears. Only a reboot recovers.
+8. Press the E-stop mid-sweep: the servo holds and `estop=LATCHED` appears. Press reset while still holding the E-stop: `Reset ignored` and the servo stays still. Release the E-stop, then press reset: `E-stop reset` appears, `estop=OK`, and the sweep resumes.
 9. Hold the E-stop through a reset: the servo must not move (it goes limp) and `estop=LATCHED` appears. Reset again and tap it once `reset reason=` has printed: it must latch. Earlier taps, before `estop_init()` arms the input, can be missed.
 
 On hardware, record the board revision, firmware revision, number of tags, positions, observed response/expiry times and counters. Compilation does not establish radio coverage, RSSI calibration or timing performance.

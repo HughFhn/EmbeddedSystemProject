@@ -114,8 +114,8 @@ static void servo_task(void *arg)
             last_release = xTaskGetTickCount();
         }
         if (!must_hold()) {
-            /* No need to track whether the write was skipped: a skip means the
-             * E-stop latched, and nothing moves the servo again until reboot. */
+            /* A skipped write (E-stop latched) still advances the angle, so
+             * after a reset the next write is at most one extra step on. */
             angle += step;
             servo_set_angle(angle);
             if (angle >= SERVO_MAX_ANGLE || angle <= 0) {
