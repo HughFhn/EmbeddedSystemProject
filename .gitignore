@@ -3,3 +3,5 @@ sdkconfig
 sdkconfig.ci
 tmp/
 .vscode/
+.env
+wokwi.vcd
