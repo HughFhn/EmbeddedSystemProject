@@ -4,6 +4,7 @@
 #include "driver/gpio.h"
 #include "esp_adc/adc_oneshot.h"
 #include "esp_timer.h"
+#include "estop.h"
 #include "freertos/task.h"
 #include "proximity_radio.h"
 
@@ -195,7 +196,9 @@ static void proximity_task(void *arg)
                 any_warning |= state.tags[i].warning;
             }
         }
-        update_leds(any_active, any_near, any_warning);
+        /* E-stop: all LEDs off (within one loop, <=100 ms) until reset. */
+        const bool estop = estop_is_stopped();
+        update_leds(any_active && !estop, any_near && !estop, any_warning && !estop);
         /* Publish every loop (<=100 ms) so the servo can detect a stalled publisher. */
         const near_status_t status = {.any_near = any_near, .published_us = now};
         xQueueOverwrite(near_mailbox, &status);

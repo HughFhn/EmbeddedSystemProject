@@ -3,17 +3,15 @@
 #include <stdbool.h>
 #include "freertos/FreeRTOS.h"
 
-/* E-stop button on GPIO4 to GND (internal pull-up, falling-edge interrupt).
- * Pressing it latches a stop that only a reboot clears. */
+/* E-stop button on GPIO4 to GND (internal pull-up, falling-edge interrupt):
+ * a press stops the servo and turns the LEDs off. The reset button on GPIO25
+ * to GND (polled) starts it again, unless the E-stop is still held down. */
 
-/* Create the semaphore, configure the input and enable its interrupt, then
- * read the level. If the button is already held at boot, latch immediately:
- * the falling edge would never arrive. Call first at startup, before
- * servo_init(), so a held E-stop never lets the servo move. */
+/* Create the semaphore, configure both inputs and enable the E-stop
+ * interrupt. Call first at startup. */
 void estop_init(void);
 
-/* Create the safety task, which logs a press made since estop_init() (the
- * binary semaphore holds at most one). */
+/* Create the safety task, which logs E-stop presses and polls reset. */
 void estop_start(UBaseType_t priority);
 
-bool estop_is_latched(void);
+bool estop_is_stopped(void);

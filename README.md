@@ -6,7 +6,7 @@ This is a repository for our Embedded Systems end of year project in which we we
 Two ESP-IDF applications for the original FireBeetle ESP32:
 
 - `tag_esp`: flash the same firmware to every tag. Each broadcasts a five-byte ESP-NOW beacon every 250-300 ms. Its factory Wi-Fi station MAC is its unique ID; no per-tag configuration is needed.
-- `machine_esp`: receives all matching tag beacons on channel 1, tracks up to 16 tags independently and prints a snapshot every second over the USB serial console (115200 baud). It also drives a servo that stops for a latched E-stop or any NEAR tag (see [Servo and E-stop](#servo-and-e-stop)).
+- `machine_esp`: receives all matching tag beacons on channel 1, tracks up to 16 tags independently and prints a snapshot every second over the USB serial console (115200 baud). It also drives a servo that stops for the E-stop (until reset) or any NEAR tag (see [Servo and E-stop](#servo-and-e-stop)).
 - `components/proximity_radio`: shared radio setup and beacon format. No router, pairing, credentials or receiver peer list is needed. The tag registers only the broadcast peer.
 - `sim/machine_wokwi`: runs the `machine_esp` firmware in the Wokwi simulator, without hardware (see [Try it without hardware](#try-it-without-hardware)).
 
@@ -83,25 +83,32 @@ The servo sweeps 0 → 180 → 0 degrees in 5-degree steps every 50 ms. It holds
 
 | Cause | Input | Cleared by |
 |---|---|---|
-| E-stop | Button on GPIO 4 to GND (internal pull-up, falling-edge interrupt) | Reboot only (latched) |
+| E-stop | Button on GPIO 4 to GND (internal pull-up, falling-edge interrupt). Both LEDs also go off. | Press reset (GPIO 25); ignored while the E-stop is still held down. The board's EN button reboots everything. |
 | Presence | Any active tag NEAR | 5 s after no tag is NEAR; the sweep resumes where it stopped |
 | Stale status | No NEAR update from `proximity` in 500 ms, or none yet since boot | The next update |
 
-- An E-stop latched before `servo_init()` (held at boot or pressed during startup) means no pulses: the servo goes limp rather than moving to 0 degrees.
 - No active tags means the servo runs; untagged people are not detected.
+
+Machine board pinout (all of it):
 
 | GPIO | FireBeetle label | Connection |
 |---:|---|---|
-| 4 | DO | E-stop button, other leg to GND |
+| 4 | DO | E-stop button, other leg to GND (internal pull-up, falling-edge interrupt) |
+| 13 | D7 | All-far LED via 330 Ω (see [Machine LEDs](#machine-leds)) |
+| 14 | BCLK | Any-near LED via 330 Ω |
 | 18 | SCK | Servo signal (50 Hz, 0.5-2.5 ms pulse) |
+| 25 | D2 | E-stop reset button, other leg to GND (internal pull-up, polled every 50 ms) |
 | 34 | A2 | Threshold pot wiper, 100 kΩ to GND (see [Threshold pot](#threshold-pot)) |
+| 3.3 V, GND | 3V3, GND | Pot outer legs |
 | 5 V/VCC, GND | | Servo power and ground |
+| EN | RST | Board reset button: reboots everything |
 
 Known limits:
 
 - **Brownout:** servo current can reset the board. The boot log then shows `reset reason=9 (brownout)`; use a separate servo supply with a common ground.
 - **Flash writes delay the E-stop:** its interrupt is not `ESP_INTR_FLAG_IRAM`. Wi-Fi storage is RAM-only, so these are rare.
-- **One late step:** an E-stop latched on the other core between the servo's last check and its PWM write lets one final 5-degree step through.
+- **E-stop held at boot:** only a press (falling edge) stops the servo, so a button already held at power-on is missed until it is released and pressed again.
+- **One late step:** an E-stop pressed on the other core between the servo's last check and its PWM write lets one final 5-degree step through.
 - **First reading:** a new tag's state comes from its first beacon, so a strong first reading can briefly stop the servo (the safe direction).
 
 ### Small FreeRTOS design
@@ -112,15 +119,15 @@ The design follows `LECTURE_CONTEXT.md` L5-L10 and L16: bounded buffers, one own
 |---|---:|---|---:|---|
 | Tag `beacon` | 2 | 250 ms plus 0-50 ms random jitter | 3072 bytes | Send a small replaceable sample; jitter reduces recurring tag collisions |
 | Machine receive callback | SDK Wi-Fi task | Matching beacon received | SDK-owned | Validate payload, copy MAC/RSSI and receive timestamp, enqueue without waiting |
-| Machine E-stop ISR | Interrupt | GPIO 4 falling edge | ISR | Set the atomic latch, give a semaphore to `safety` |
+| Machine E-stop ISR | Interrupt | GPIO 4 falling edge | ISR | Set the atomic stop flag, give a semaphore to `safety` |
 | Machine `safety` | 5 | Semaphore from the ISR | 3072 bytes | Log the press once |
-| Machine `servo` | 4 | Every 50 ms | 3072 bytes | Sole writer of the servo PWM; checks the latch and NEAR mailbox each step |
+| Machine `servo` | 4 | Every 50 ms | 3072 bytes | Sole writer of the servo PWM; checks the E-stop flag and NEAR mailbox each step |
 | Machine `proximity` | 3 | Observation or 100 ms receive timeout | 4096 bytes | Sole owner of 16-slot table, filtering, hysteresis, expiry, LED outputs, NEAR mailbox and report snapshots |
 | Machine `console` | 1 | Snapshot ready, about once per second | 4096 bytes | Print each active tag, diagnostics and E-stop state; stack margins about every 10 s |
 
 Priorities follow urgency: E-stop, the 50 ms actuator, proximity, then logging; all below the SDK Wi-Fi task. Tasks are unpinned, so a lower-priority task can still run on the other core.
 
-`machine_main.c` only does startup: E-stop first (so a held or early press latches before the servo output exists), then the reset-reason log, outputs, queues, tasks and the radio last.
+`machine_main.c` only does startup: E-stop first (so its interrupt is armed before the servo starts), then the reset-reason log, outputs, queues, tasks and the radio last.
 
 The receive callback is task context, so it uses `xQueueSend`, not `FromISR`. Its 64-item observation queue discards the newest sample on overflow and counts it in `rx_dropped`. A one-item report mailbox overwrites old snapshots if the console is slow. `table_full` counts observations from additional tags when all 16 slots are occupied; existing tags remain tracked and expired slots can be reused. Both counters are cumulative since boot. There is no per-packet heap allocation, busy-waiting or console work in the callback. Startup failure is reported through `ESP_ERROR_CHECK`; NVS is not automatically erased.
 
@@ -135,7 +142,6 @@ The 100 ms expiry check and 1 s reporting period are intended software intervals
 5. Close/reopen the machine monitor without resetting the board: latest snapshots should resume. Detection needs no host connection.
 6. During normal operation check `rx_dropped=0` and `table_full=0`. With more than 16 tags, check that `table_full` rises and existing slots remain stable. To deliberately test queue overflow, temporarily slow the proximity task, then restore it and confirm drops are counted and fresh samples recover.
 7. Bring a tag NEAR (with a second tag FAR): the servo holds. Move it FAR: the sweep resumes about 5 s later from the same angle. Switch off a NEAR tag instead: it resumes about 8 s after the last beacon (3 s expiry + 5 s).
-8. Press the E-stop mid-sweep: the servo holds and `estop=LATCHED` appears. Only a reboot recovers.
-9. Hold the E-stop through a reset: the servo must not move (it goes limp) and `estop=LATCHED` appears. Reset again and tap it once `reset reason=` has printed: it must latch. Earlier taps, before `estop_init()` arms the input, can be missed.
+8. Press the E-stop mid-sweep: the servo holds, both LEDs go off and `estop=STOPPED` appears. Press reset while still holding the E-stop: nothing changes. Release the E-stop and press reset: `Reset: running`, `estop=OK`, the LEDs come back and the sweep resumes.
 
 On hardware, record the board revision, firmware revision, number of tags, positions, observed response/expiry times and counters. Compilation does not establish radio coverage, RSSI calibration or timing performance.

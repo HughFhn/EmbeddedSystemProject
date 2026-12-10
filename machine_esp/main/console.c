@@ -72,7 +72,7 @@ static void console_task(void *arg)
                  count, MAX_TAGS, report.near_enter_dbm,
                  report.pot_ok ? "pot" : "default, pot fault",
                  report.rx_dropped, report.table_full,
-                 estop_is_latched() ? "LATCHED" : "OK");
+                 estop_is_stopped() ? "STOPPED" : "OK");
     }
 }
 
