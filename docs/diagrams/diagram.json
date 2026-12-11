@@ -1,0 +1,603 @@
+{
+  "version": 1,
+  "author": "EmbeddedSystemProject",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "id": "bbA1",
+      "type": "wokwi-breadboard-half",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "id": "bbA2",
+      "type": "wokwi-breadboard-half",
+      "top": 0,
+      "left": 336,
+      "attrs": {}
+    },
+    {
+      "id": "bbB1",
+      "type": "wokwi-breadboard-half",
+      "top": 340,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "id": "bbB2",
+      "type": "wokwi-breadboard-half",
+      "top": 340,
+      "left": 336,
+      "attrs": {}
+    },
+    {
+      "id": "esp",
+      "type": "board-esp32-devkit-c-v4",
+      "top": 1.7,
+      "left": 115.86,
+      "attrs": {},
+      "rotate": 90
+    },
+    {
+      "id": "led_far",
+      "type": "wokwi-led",
+      "top": 28.2,
+      "left": 356.6,
+      "attrs": {
+        "color": "green"
+      }
+    },
+    {
+      "id": "r_far",
+      "type": "wokwi-resistor",
+      "top": 83.75,
+      "left": 381.2,
+      "attrs": {
+        "value": "330"
+      }
+    },
+    {
+      "id": "lbl_led_far",
+      "type": "wokwi-text",
+      "left": 361.6,
+      "top": 222,
+      "attrs": {
+        "text": "ALL FAR\nIO13"
+      }
+    },
+    {
+      "id": "led_warn",
+      "type": "wokwi-led",
+      "top": 28.2,
+      "left": 452.6,
+      "attrs": {
+        "color": "yellow"
+      }
+    },
+    {
+      "id": "r_warn",
+      "type": "wokwi-resistor",
+      "top": 83.75,
+      "left": 477.2,
+      "attrs": {
+        "value": "330"
+      }
+    },
+    {
+      "id": "lbl_led_warn",
+      "type": "wokwi-text",
+      "left": 457.6,
+      "top": 222,
+      "attrs": {
+        "text": "WARNING\nIO15"
+      }
+    },
+    {
+      "id": "led_near",
+      "type": "wokwi-led",
+      "top": 28.2,
+      "left": 548.6,
+      "attrs": {
+        "color": "red"
+      }
+    },
+    {
+      "id": "r_near",
+      "type": "wokwi-resistor",
+      "top": 83.75,
+      "left": 573.2,
+      "attrs": {
+        "value": "330"
+      }
+    },
+    {
+      "id": "lbl_led_near",
+      "type": "wokwi-text",
+      "left": 553.6,
+      "top": 222,
+      "attrs": {
+        "text": "ANY NEAR\nIO14"
+      }
+    },
+    {
+      "id": "btn_reset",
+      "type": "wokwi-pushbutton",
+      "top": 421.16,
+      "left": 21.34,
+      "attrs": {
+        "color": "blue"
+      },
+      "rotate": 90
+    },
+    {
+      "id": "lbl_btn_reset",
+      "type": "wokwi-text",
+      "left": 33.2,
+      "top": 562,
+      "attrs": {
+        "text": "RESET\nIO25"
+      }
+    },
+    {
+      "id": "btn_estop",
+      "type": "wokwi-pushbutton",
+      "top": 421.16,
+      "left": 88.54,
+      "attrs": {
+        "color": "red"
+      },
+      "rotate": 90
+    },
+    {
+      "id": "lbl_btn_estop",
+      "type": "wokwi-text",
+      "left": 100.4,
+      "top": 562,
+      "attrs": {
+        "text": "E-STOP\nIO4"
+      }
+    },
+    {
+      "id": "pot_threshold",
+      "type": "wokwi-potentiometer",
+      "top": 389.7,
+      "left": 381.0,
+      "attrs": {}
+    },
+    {
+      "id": "r_pulldown",
+      "type": "wokwi-resistor",
+      "top": 481.35,
+      "left": 419.6,
+      "attrs": {
+        "value": "100000"
+      }
+    },
+    {
+      "id": "lbl_pot",
+      "type": "wokwi-text",
+      "left": 380.0,
+      "top": 562,
+      "attrs": {
+        "text": "THRESHOLD POT\nIO34 (100k pull-down)"
+      }
+    },
+    {
+      "id": "servo1",
+      "type": "wokwi-servo",
+      "top": 177.45,
+      "left": -210.08,
+      "attrs": {},
+      "rotate": 180
+    },
+    {
+      "id": "lbl_servo",
+      "type": "wokwi-text",
+      "left": -170.08,
+      "top": 305.0,
+      "attrs": {
+        "text": "SG90 servo, IO18"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "esp:TX",
+      "$serialMonitor:RX",
+      "",
+      []
+    ],
+    [
+      "esp:RX",
+      "$serialMonitor:TX",
+      "",
+      []
+    ],
+    [
+      "led_far:C",
+      "bbA2:2t.c",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "led_far:A",
+      "bbA2:3t.c",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "r_far:1",
+      "bbA2:3t.e",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "r_far:2",
+      "bbA2:9t.e",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "led_warn:C",
+      "bbA2:12t.c",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "led_warn:A",
+      "bbA2:13t.c",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "r_warn:1",
+      "bbA2:13t.e",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "r_warn:2",
+      "bbA2:19t.e",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "led_near:C",
+      "bbA2:22t.c",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "led_near:A",
+      "bbA2:23t.c",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "r_near:1",
+      "bbA2:23t.e",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "r_near:2",
+      "bbA2:29t.e",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "btn_reset:1.l",
+      "bbB1:5t.c",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "btn_reset:2.l",
+      "bbB1:3t.c",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "btn_reset:1.r",
+      "bbB1:5b.h",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "btn_reset:2.r",
+      "bbB1:3b.h",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "btn_estop:1.l",
+      "bbB1:12t.c",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "btn_estop:2.l",
+      "bbB1:10t.c",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "btn_estop:1.r",
+      "bbB1:12b.h",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "btn_estop:2.r",
+      "bbB1:10b.h",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "pot_threshold:GND",
+      "bbB2:6b.f",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "pot_threshold:SIG",
+      "bbB2:7b.f",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "pot_threshold:VCC",
+      "bbB2:8b.f",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "r_pulldown:1",
+      "bbB2:7b.i",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "r_pulldown:2",
+      "bbB2:13b.i",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "esp:13",
+      "bbA2:9t.a",
+      "green",
+      [
+        "v-120.6",
+        "h326.4"
+      ]
+    ],
+    [
+      "esp:14",
+      "bbA2:29t.a",
+      "magenta",
+      [
+        "v-144.6",
+        "h489.6"
+      ]
+    ],
+    [
+      "esp:15",
+      "bbA2:19t.a",
+      "orange",
+      [
+        "v15.2",
+        "h-62.4",
+        "v-244",
+        "h494.4"
+      ]
+    ],
+    [
+      "bbA2:2t.e",
+      "bbA2:bn.2",
+      "black",
+      []
+    ],
+    [
+      "bbA2:12t.e",
+      "bbA2:bn.10",
+      "black",
+      []
+    ],
+    [
+      "bbA2:22t.e",
+      "bbA2:bn.19",
+      "black",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "bbA2:bn.1",
+      "black",
+      [
+        "v-108.6",
+        "h227",
+        "v243"
+      ]
+    ],
+    [
+      "esp:5V",
+      "servo1:V+",
+      "red",
+      [
+        "v-66.6",
+        "h-94",
+        "v243.5"
+      ]
+    ],
+    [
+      "esp:18",
+      "servo1:PWM",
+      "cyan",
+      [
+        "v71.2"
+      ]
+    ],
+    [
+      "esp:GND.3",
+      "servo1:GND",
+      "black",
+      [
+        "v90.2"
+      ]
+    ],
+    [
+      "esp:3V3",
+      "bbB1:tp.24",
+      "red",
+      [
+        "v-72.6",
+        "h38.4",
+        "v374.2"
+      ]
+    ],
+    [
+      "esp:GND.2",
+      "bbB1:tn.19",
+      "black",
+      [
+        "v195.9"
+      ]
+    ],
+    [
+      "bbB1:tp.25",
+      "bbB2:tp.1",
+      "red",
+      []
+    ],
+    [
+      "bbB1:tn.25",
+      "bbB2:tn.1",
+      "black",
+      []
+    ],
+    [
+      "bbB2:tp.25",
+      "bbB2:bp.25",
+      "red",
+      []
+    ],
+    [
+      "bbB2:tn.24",
+      "bbB2:bn.24",
+      "black",
+      []
+    ],
+    [
+      "esp:4",
+      "bbB1:12t.a",
+      "gold",
+      []
+    ],
+    [
+      "bbB1:10t.a",
+      "bbB1:tn.8",
+      "black",
+      []
+    ],
+    [
+      "esp:25",
+      "bbB1:5t.a",
+      "blue",
+      [
+        "v-96.6",
+        "h134.4",
+        "v354",
+        "h-240"
+      ]
+    ],
+    [
+      "bbB1:3t.a",
+      "bbB1:tn.2",
+      "black",
+      []
+    ],
+    [
+      "esp:34",
+      "bbB2:7b.h",
+      "violet",
+      [
+        "v-84.6",
+        "h86.4",
+        "v286",
+        "h76.8",
+        "v215.4"
+      ]
+    ],
+    [
+      "bbB2:6b.j",
+      "bbB2:bn.5",
+      "black",
+      []
+    ],
+    [
+      "bbB2:8b.j",
+      "bbB2:bp.7",
+      "red",
+      []
+    ],
+    [
+      "bbB2:13b.j",
+      "bbB2:bn.11",
+      "black",
+      []
+    ]
+  ],
+  "dependencies": {}
+}
