@@ -10,7 +10,7 @@ Two ESP-IDF applications for the original FireBeetle ESP32:
 - `components/proximity_radio`: shared radio setup and beacon format. No router, pairing, credentials or receiver peer list is needed. The tag registers only the broadcast peer.
 - `sim/machine_wokwi`: runs the `machine_esp` firmware in the Wokwi simulator, without hardware (see [Try it without hardware](#try-it-without-hardware)).
 
-This is one-way detection: the machine observes tags; tags do not yet know whether a machine heard them. Broadcasts are unencrypted and the project marker filters unrelated traffic; it does not authenticate a tag. The machine's servo stands in for machinery. Original `*_blink_test.c` files remain as bring-up references and are excluded from the build.
+This is one-way detection: the machine observes tags; tags do not yet know whether a machine heard them. Broadcasts are unencrypted and the project marker filters unrelated traffic; it does not authenticate a tag. The machine's servo stands in for machinery.
 
 ### Build and try it
 
