@@ -92,10 +92,11 @@ Machine pinout. A wiring diagram and its Wokwi project are in [`docs/diagrams`](
 
 Known limits:
 
-- **Brownout:** servo current can reset the board (`reset reason=9 (brownout)` in the boot log). Use a separate servo supply with a common ground.
-- **E-stop held at boot** is missed until released and pressed again (edge-triggered).
-- **Flash writes delay the E-stop** (its interrupt isn't in IRAM); rare, as Wi-Fi storage is RAM-only.
-- **One late step:** a press on the other core between the servo's check and its PWM write lets one last step through.
+- **Brownout:** servo current can reset the board. The boot log then shows `reset reason=9 (brownout)`; use a separate servo supply with a common ground.
+- **Flash writes delay the E-stop:** its interrupt is not `ESP_INTR_FLAG_IRAM`. Wi-Fi storage is RAM-only, so these are rare.
+- **Power-on position:** the servo is driven to 0° when it starts, even with the E-stop held. It does not sweep until reset.
+- **One late step:** an E-stop pressed on the other core between the servo's last check and its PWM write lets one final 5-degree step through.
+- **First reading:** a new tag's state comes from its first beacon, so a strong first reading can briefly stop the servo (the safe direction).
 
 ## FreeRTOS design
 
