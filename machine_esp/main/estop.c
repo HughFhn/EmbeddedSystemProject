@@ -61,6 +61,12 @@ void estop_init(void)
     ESP_ERROR_CHECK(gpio_isr_handler_add(ESTOP_GPIO, estop_isr, NULL));
     ESP_ERROR_CHECK(gpio_set_intr_type(ESTOP_GPIO, GPIO_INTR_NEGEDGE)); /* press = 1 -> 0 */
     ESP_ERROR_CHECK(gpio_intr_enable(ESTOP_GPIO));
+    /* A button already held at boot gives no falling edge. Read the level
+     * after enabling the edge, so a press in between is caught by one or
+     * the other. */
+    if (gpio_get_level(ESTOP_GPIO) == 0) {
+        atomic_store(&stopped, true);
+    }
 }
 
 void estop_start(UBaseType_t priority)
