@@ -10,7 +10,7 @@ ESP-IDF code for the original FireBeetle ESP32:
 - `docs/diagrams`: machine wiring diagram and its Wokwi project.
 - `prototypes/wokwi-servo-estop`: the first servo/E-stop prototype, kept for reference and not built.
 
-Detection is one-way: tags don't know whether a machine heard them. Beacons are unencrypted; a project marker filters unrelated traffic but does not authenticate tags. The servo stands in for machinery. `tag_esp/main/tag_blink_test.c` is a bring-up reference, excluded from the build.
+Detection is one-way: tags don't know whether a machine heard them. Beacons are unencrypted; a project marker filters unrelated traffic but does not authenticate tags. The servo stands in for machinery.
 
 ## Build and flash
 
