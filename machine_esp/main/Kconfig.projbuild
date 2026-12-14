@@ -8,11 +8,11 @@ menu "Machine MQTT"
         help
             Off: the machine runs exactly as before, ESP-NOW only.
             On: joins Wi-Fi and publishes status/events. The access point
-            must be on the ESP-NOW channel (PROXIMITY_CHANNEL, 1): the
+            must be on the ESP-NOW channel (PROXIMITY_CHANNEL, 6): the
             machine only scans that channel so it never leaves the tags.
 
     config MACHINE_WIFI_SSID
-        string "Wi-Fi SSID (2.4 GHz, channel 1)"
+        string "Wi-Fi SSID (2.4 GHz, channel 6)"
         depends on MACHINE_MQTT_ENABLE
         default ""
 
@@ -24,9 +24,7 @@ menu "Machine MQTT"
     config MACHINE_BROKER_URI
         string "MQTT broker URI"
         depends on MACHINE_MQTT_ENABLE
-        default ""
-        help
-            e.g. mqtt://<server>:1883
+        default "mqtt://alderaan.software-engineering.ie:1883"
 
     config MACHINE_MQTT_USERNAME
         string "MQTT username (empty = none)"
@@ -43,6 +41,6 @@ menu "Machine MQTT"
         depends on MACHINE_MQTT_ENABLE
         default "sd/arm1"
         help
-            Topics: <root>/status, <root>/event, <root>/online, <root>/cmd,
-            <root>/cmd/ack.
+            Topics: <root>/status, <root>/event, <root>/online, <root>/cmd.
+            The Grafana dashboard reads sd/arm1/status.
 endmenu

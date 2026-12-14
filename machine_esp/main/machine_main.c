@@ -15,13 +15,12 @@
 /* Application task priorities (higher number = higher priority). All sit
  * below the SDK Wi-Fi task that runs the ESP-NOW receive callback.
  *  safety    5  E-stop handling never waits behind other application tasks.
- *               (Dual core, unpinned: priority picks who gets a core; it does
- *               not stop lower tasks running on the other core.)
  *  servo     4  The actuator output, released every 50 ms.
  *  proximity 3  Feeds the servo; beacons only arrive every 250-300 ms.
- *  mqtt      2  Uptime reporting and host commands; pinned to core 0 with
- *               the Wi-Fi stack. Below every control task.
- *  console   1  Logging must never delay control. */
+ *  mqtt      2  Uptime reporting and host commands. Below every control task.
+ *  console   1  Logging must never delay control.
+ * Cores: safety, servo and proximity are pinned to core 1; mqtt and the
+ * Wi-Fi stack run on core 0, so network work never shares a core with them. */
 #define SAFETY_PRIORITY 5
 #define SERVO_PRIORITY 4
 #define PROXIMITY_PRIORITY 3
@@ -54,8 +53,7 @@ static const char *reset_reason_name(esp_reset_reason_t reason)
 
 void app_main(void)
 {
-    /* 1. E-stop first: its interrupt is armed and a held button latches
-     *    before the servo output exists, so a held E-stop never moves it. */
+    /* 1. E-stop first, so its interrupt is armed before the servo starts. */
     estop_init();
 
     /* 2. Why did we boot? Servo current can brown out the 5 V rail, and a panic
@@ -73,17 +71,15 @@ void app_main(void)
     QueueHandle_t reports = xQueueCreate(1, sizeof(report_t));
     /* Static: the servo and MQTT tasks keep a pointer to it. */
     static servo_io_t servo_io;
-    servo_io.near_status = xQueueCreate(1, sizeof(near_status_t));
-    servo_io.commands = xQueueCreate(4, sizeof(machine_cmd_t));    /* host -> servo */
-    servo_io.replies = xQueueCreate(4, sizeof(cmd_reply_t));       /* servo -> host */
-    servo_io.status = xQueueCreate(1, sizeof(machine_status_t));   /* uptime timers */
-    servo_io.events = xQueueCreate(16, sizeof(machine_event_t));   /* stop/resume */
+    servo_io.near_status = xQueueCreate(1, sizeof(near_status_t));  /* proximity -> servo */
+    servo_io.commands = xQueueCreate(4, sizeof(machine_cmd_t));     /* mqtt -> servo */
+    servo_io.status = xQueueCreate(1, sizeof(machine_status_t));    /* servo -> mqtt (mailbox) */
+    servo_io.events = xQueueCreate(16, sizeof(machine_event_t));    /* servo -> mqtt */
     ESP_ERROR_CHECK(observations && reports && servo_io.near_status && servo_io.commands &&
-                    servo_io.replies && servo_io.status && servo_io.events
-                    ? ESP_OK : ESP_ERR_NO_MEM);
+                    servo_io.status && servo_io.events ? ESP_OK : ESP_ERR_NO_MEM);
 
-    /* 5. Tasks. A press since step 1 is already latched by the ISR; the
-     *    safety task only logs it. */
+    /* 5. Tasks. A press since step 1 has already stopped the servo in the
+     *    ISR; the safety task only logs it. */
     servo_start(&servo_io, SERVO_PRIORITY);
     proximity_start(observations, reports, servo_io.near_status, PROXIMITY_PRIORITY);
     console_start(reports, CONSOLE_PRIORITY);
@@ -94,6 +90,6 @@ void app_main(void)
     proximity_register_receiver();
     ESP_LOGI("machine", "Listening for up to %d tags on channel %d", MAX_TAGS, PROXIMITY_CHANNEL);
 
-    /* 7. Optional uptime reporting: Wi-Fi joins on the same channel. */
+    /* 7. Optional MQTT: joins Wi-Fi on the same channel (off in menuconfig = no change). */
     mqtt_link_start(&servo_io, MQTT_PRIORITY);
 }

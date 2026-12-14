@@ -1,15 +1,10 @@
-# Build output
 build/
-# Downloaded components: re-fetched at build time from dependencies.lock (committed)
 managed_components/
-
-# Local settings: sdkconfig holds the Wi-Fi and broker passwords.
-# Shared settings go in sdkconfig.defaults (committed); options are declared in
-# main/Kconfig.projbuild (committed, no secrets) and set with idf.py menuconfig.
-sdkconfig
-sdkconfig.old
-
-# Editor and tool files
-.vscode/
 .cache/
+sdkconfig
+sdkconfig.ci
+sdkconfig.old
 tmp/
+.vscode/
+.env
+wokwi.vcd

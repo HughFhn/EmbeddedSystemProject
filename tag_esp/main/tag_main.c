@@ -32,10 +32,16 @@ void app_main(void)
     };
     memcpy(peer.peer_addr, proximity_broadcast, sizeof(peer.peer_addr));
     ESP_ERROR_CHECK(esp_now_add_peer(&peer));
+    // Reading MAC of tag
     uint8_t mac[6];
     ESP_ERROR_CHECK(esp_wifi_get_mac(WIFI_IF_STA, mac));
+    // Startup log
     ESP_LOGI("tag", "Tag " MACSTR " broadcasting on channel %d", MAC2STR(mac),
              PROXIMITY_CHANNEL);
+    // Start beacon task with a stack size of 3072 bytes, priority 2
     ESP_ERROR_CHECK(xTaskCreate(beacon_task, "beacon", 3072, NULL, 2, NULL) == pdPASS
                     ? ESP_OK : ESP_ERR_NO_MEM);
+                    // Can only really fail from memory so converts to ESP_ERR_NO_MEM
+
+    // Note: NULL task handle is passed to xTaskCreate, so the task cannot be deleted or joined
 }

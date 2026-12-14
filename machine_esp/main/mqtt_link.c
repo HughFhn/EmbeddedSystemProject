@@ -5,7 +5,6 @@
  *     - every 1 s: peek the servo's status mailbox, publish <root>/status
  *     - drains stop/resume events into a 64-entry ring (kept while offline),
  *       publishes them on <root>/event once connected
- *     - drains command replies, publishes them on <root>/cmd/ack
  *   MQTT event handler: "STOP" / "RESUME" on <root>/cmd -> servo command queue
  *   <root>/online: retained "1", last will "0"
  *
@@ -148,11 +147,12 @@ static void on_mqtt(void *arg, esp_event_base_t base, int32_t id, void *data)
         } else if (strncasecmp(text, "RESUME", 6) == 0) {
             cmd = CMD_RESUME;
         } else {
-            esp_mqtt_client_enqueue(client, ROOT "/cmd/ack", "error: use STOP or RESUME", 0, 1, 0, true);
+            ESP_LOGW(TAG, "unknown command '%s' (use STOP or RESUME)", text);
             break;
         }
+        ESP_LOGI(TAG, "command %s", text);
         if (xQueueSend(io->commands, &cmd, 0) != pdTRUE) {
-            esp_mqtt_client_enqueue(client, ROOT "/cmd/ack", "busy", 0, 1, 0, true);
+            ESP_LOGW(TAG, "command queue full: %s dropped", text);
         }
         break;
     }
@@ -168,29 +168,33 @@ static void publish_status(void)
         return;                                       /* servo task not started yet */
     }
     /* The two timers: system time since boot, and the movement stopwatch. */
-    const int64_t now = esp_timer_get_time();
-    const double uptime_s = now / 1e6;
-    const double run_s = machine_moved_us(&st, now) / 1e6;
-    const double since_stop_s = (now - (st.last_stop_us ? st.last_stop_us : 0)) / 1e6;
+    int64_t now = esp_timer_get_time();
+    long total_s = now / 1000000;                           /* never pauses */
+    long move_s = machine_moved_us(&st, now) / 1000000;     /* pauses on every stop */
+    long idle_s = total_s - move_s;
+    double move_pct = 0.0;
+    if (now > 0) {
+        move_pct = 100.0 * machine_moved_us(&st, now) / now;
+    }
+    long since_last_stop_s = (now - st.last_stop_us) / 1000000; /* from boot if never stopped */
+    bool moving = (st.cause == CAUSE_NONE);
     char json[256];
-    const int n = snprintf(json, sizeof json,
-        "{\"state\":\"%s\",\"cause\":\"%s\",\"running\":%d,\"uptime_s\":%.1f,"
-        "\"run_s\":%.1f,\"down_s\":%.1f,\"avail_pct\":%.1f,\"stops\":%lu,"
-        "\"since_last_stop_s\":%.1f}",
-        st.cause == CAUSE_NONE ? "RUNNING" : "STOPPED", stop_cause_name(st.cause),
-        st.cause == CAUSE_NONE, uptime_s, run_s, uptime_s - run_s,
-        uptime_s > 0 ? 100.0 * run_s / uptime_s : 0.0, (unsigned long)st.stops, since_stop_s);
+    int n = snprintf(json, sizeof json,
+        "{\"state\":\"%s\",\"cause\":\"%s\",\"stops\":%lu,\"moving\":%d,\"total_s\":%ld,"
+        "\"move_s\":%ld,\"idle_s\":%ld,\"move_pct\":%.1f,\"since_last_stop_s\":%ld}",
+        moving ? "RUNNING" : "STOPPED", stop_cause_name(st.cause), (unsigned long)st.stops,
+        moving, total_s, move_s, idle_s, move_pct, since_last_stop_s);
     /* Retained: a dashboard that opens later gets the latest totals at once. */
-    esp_mqtt_client_enqueue(client, ROOT "/status", json, n, 0, 1, false);
+    /* store=true: with false, the client silently drops QoS 0 messages. */
+    esp_mqtt_client_enqueue(client, ROOT "/status", json, n, 0, 1, true);
 }
 
 static bool publish_event(const machine_event_t *ev)
 {
+    /* e.g. {"t_s":12.345,"type":"STOP","cause":"ESTOP"} */
     char json[96];
-    const int n = snprintf(json, sizeof json,
-        "{\"seq\":%lu,\"state\":\"%s\",\"cause\":\"%s\",\"t_s\":%.3f}", (unsigned long)ev->seq,
-        ev->cause == CAUSE_NONE ? "RUNNING" : "STOPPED", stop_cause_name(ev->cause),
-        ev->at_us / 1e6);
+    int n = snprintf(json, sizeof json, "{\"t_s\":%.3f,\"type\":\"%s\",\"cause\":\"%s\"}",
+                     ev->at_us / 1e6, ev->resume ? "RESUME" : "STOP", stop_cause_name(ev->cause));
     return esp_mqtt_client_enqueue(client, ROOT "/event", json, n, 1, 0, true) >= 0;
 }
 
@@ -219,13 +223,6 @@ static void mqtt_task(void *arg)
                 break;                                /* outbox full: retry next loop */
             }
             ++tail;
-        }
-        cmd_reply_t reply;
-        while (xQueueReceive(io->replies, &reply, 0) == pdTRUE) {
-            char text[48];
-            snprintf(text, sizeof text, "%s %s", reply.cmd == CMD_STOP ? "STOP" : "RESUME",
-                     reply.applied ? "ok" : "ignored: not remotely stopped");
-            esp_mqtt_client_enqueue(client, ROOT "/cmd/ack", text, 0, 1, 0, true);
         }
         if (xTaskGetTickCount() - last_status >= pdMS_TO_TICKS(STATUS_PERIOD_MS)) {
             last_status = xTaskGetTickCount();
