@@ -3,8 +3,10 @@
 #include <stdint.h>
 #include "esp_now.h"
 
-/* All boards must use the same channel. No access point is needed. */
-#define PROXIMITY_CHANNEL 1
+/* All boards must use the same channel. No access point is needed for
+ * ESP-NOW, but the machine's MQTT Wi-Fi shares the radio, so this must match
+ * the hotspot's channel (the team iPhone hotspot uses 6 and can't be changed). */
+#define PROXIMITY_CHANNEL 6
 #define PROXIMITY_BEACON_PERIOD_MS 250
 #define PROXIMITY_BEACON_SIZE 5
 

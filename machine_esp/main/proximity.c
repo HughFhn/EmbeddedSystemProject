@@ -221,8 +221,9 @@ void proximity_start(QueueHandle_t observation_queue, QueueHandle_t report_mailb
     reports = report_mailbox;
     near_mailbox = near_status_mailbox;
     pot_init();
-    ESP_ERROR_CHECK(xTaskCreate(proximity_task, "proximity", 4096, NULL, priority, NULL) == pdPASS
-                    ? ESP_OK : ESP_ERR_NO_MEM);
+    /* Core 1: away from Wi-Fi and MQTT on core 0. */
+    ESP_ERROR_CHECK(xTaskCreatePinnedToCore(proximity_task, "proximity", 4096, NULL, priority,
+                                            NULL, 1) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
 }
 
 void proximity_register_receiver(void)

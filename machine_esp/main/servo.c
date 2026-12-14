@@ -7,6 +7,7 @@
 #include "esp_timer.h"
 #include "freertos/task.h"
 #include "estop.h"
+#include "machine_status.h"
 #include "proximity.h"
 
 #define SERVO_GPIO GPIO_NUM_18
@@ -26,7 +27,7 @@
  * would restart next to its wearer. */
 #define NEAR_GRACE_US 5000000LL
 
-static QueueHandle_t near_mailbox;
+static const servo_io_t *io;
 /* Last time any tag was NEAR. Starts a full grace period in the past so the
  * servo doesn't hold for 5 s after every boot. Only the servo task uses it. */
 static int64_t last_near_us = -NEAR_GRACE_US;
@@ -75,26 +76,74 @@ static void servo_set_angle(int angle)
     ESP_ERROR_CHECK(ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0));
 }
 
-/* Holding means writing nothing: LEDC keeps the last pulse, so the servo
- * keeps its angle. */
-static bool must_hold(void)
+/* Returns why the servo must hold, or CAUSE_NONE if it may move. Checked
+ * most serious first. Holding means writing nothing: LEDC keeps the last
+ * pulse, so the servo keeps its angle. */
+static stop_cause_t hold_cause(bool remote_stop)
 {
     if (estop_is_stopped()) {
-        return true;
+        return CAUSE_ESTOP;
+    }
+    if (remote_stop) {
+        return CAUSE_REMOTE;
     }
     near_status_t status;
-    if (xQueuePeek(near_mailbox, &status, 0) != pdTRUE) {
-        return true; /* Nothing published yet. */
+    if (xQueuePeek(io->near_status, &status, 0) != pdTRUE) {
+        return CAUSE_STALE; /* Nothing published yet. */
     }
-    const int64_t now = esp_timer_get_time();
+    int64_t now = esp_timer_get_time();
     if (now - status.published_us > NEAR_STALE_US) {
-        return true; /* Fail safe: proximity has stopped publishing. */
+        return CAUSE_STALE; /* Fail safe: proximity has stopped publishing. */
     }
     if (status.any_near) {
         last_near_us = now;
-        return true;
+        return CAUSE_NEAR;
     }
-    return now - last_near_us < NEAR_GRACE_US;
+    if (now - last_near_us < NEAR_GRACE_US) {
+        return CAUSE_NEAR; /* Still in the 5 s grace period. */
+    }
+    return CAUSE_NONE;
+}
+
+/* Reads host commands without waiting. STOP sets the remote stop, RESUME
+ * clears it. RESUME clears nothing else: an E-stop or NEAR tag still holds
+ * the servo through hold_cause(). */
+static void read_commands(bool *remote_stop)
+{
+    machine_cmd_t cmd;
+    while (xQueueReceive(io->commands, &cmd, 0) == pdTRUE) {
+        if (cmd == CMD_STOP) {
+            *remote_stop = true;
+        } else {
+            *remote_stop = false;
+        }
+    }
+}
+
+/* Called every cycle. Acts only when the machine goes from running to
+ * stopped or back: pauses or restarts the movement timer and queues one
+ * event. A new cause while already stopped only updates st->cause. */
+static void update_state(machine_status_t *st, stop_cause_t cause)
+{
+    bool was_running = (st->cause == CAUSE_NONE);
+    bool running = (cause == CAUSE_NONE);
+    int64_t now = esp_timer_get_time();
+    machine_event_t ev = {.at_us = now};
+
+    if (was_running && !running) {           /* just stopped */
+        st->moved_us += now - st->since_us;  /* pause the movement timer */
+        st->stops++;
+        st->last_stop_us = now;
+        ev.resume = false;
+        ev.cause = cause;
+        xQueueSend(io->events, &ev, 0);      /* never waits; dropped if full */
+    } else if (!was_running && running) {    /* just resumed */
+        st->since_us = now;                  /* restart the movement timer */
+        ev.resume = true;
+        ev.cause = st->cause;                /* the stop that just ended */
+        xQueueSend(io->events, &ev, 0);
+    }
+    st->cause = cause;
 }
 
 static void servo_task(void *arg)
@@ -102,6 +151,9 @@ static void servo_task(void *arg)
     (void)arg;
     int angle = 0;
     int step = SWEEP_STEP_DEG;
+    bool remote_stop = false;
+    /* Starts stopped (STALE) until proximity first publishes. */
+    machine_status_t st = {.cause = CAUSE_STALE};
     const TickType_t period = pdMS_TO_TICKS(SWEEP_PERIOD_MS);
     TickType_t last_release = xTaskGetTickCount();
     for (;;) {
@@ -110,7 +162,9 @@ static void servo_task(void *arg)
         if (xTaskDelayUntil(&last_release, period) == pdFALSE) {
             last_release = xTaskGetTickCount();
         }
-        if (!must_hold()) {
+        read_commands(&remote_stop);
+        const stop_cause_t cause = hold_cause(remote_stop);
+        if (cause == CAUSE_NONE) {
             /* A skipped write (E-stop pressed) still advances the angle, so
              * after a reset the next write is at most one extra step on. */
             angle += step;
@@ -119,12 +173,15 @@ static void servo_task(void *arg)
                 step = -step; /* Reverse at each end. Angle and direction survive a hold. */
             }
         }
+        update_state(&st, cause);
+        xQueueOverwrite(io->status, &st);
     }
 }
 
-void servo_start(QueueHandle_t near_status_mailbox, UBaseType_t priority)
+void servo_start(const servo_io_t *servo_io, UBaseType_t priority)
 {
-    near_mailbox = near_status_mailbox;
-    ESP_ERROR_CHECK(xTaskCreate(servo_task, "servo", 3072, NULL, priority, NULL) == pdPASS
-                    ? ESP_OK : ESP_ERR_NO_MEM);
+    io = servo_io;
+    /* Core 1: away from Wi-Fi and MQTT on core 0. */
+    ESP_ERROR_CHECK(xTaskCreatePinnedToCore(servo_task, "servo", 3072, NULL, priority, NULL, 1)
+                    == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
 }

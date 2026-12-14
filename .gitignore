@@ -1,6 +1,9 @@
 build/
+managed_components/
+.cache/
 sdkconfig
 sdkconfig.ci
+sdkconfig.old
 tmp/
 .vscode/
 .env

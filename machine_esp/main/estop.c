@@ -71,8 +71,9 @@ void estop_init(void)
 
 void estop_start(UBaseType_t priority)
 {
-    ESP_ERROR_CHECK(xTaskCreate(safety_task, "safety", 3072, NULL, priority, NULL) == pdPASS
-                    ? ESP_OK : ESP_ERR_NO_MEM);
+    /* Core 1: away from Wi-Fi and MQTT on core 0. */
+    ESP_ERROR_CHECK(xTaskCreatePinnedToCore(safety_task, "safety", 3072, NULL, priority, NULL, 1)
+                    == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
 }
 
 bool estop_is_stopped(void)
