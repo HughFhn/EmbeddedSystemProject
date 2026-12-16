@@ -20,7 +20,7 @@ typedef struct {
     int8_t rssi;
     float filtered_rssi;
     bool near;
-    bool warning;               /* approaching the NEAR threshold, with hysteresis */
+    bool warning;               /* filtered RSSI at or above the warning threshold */
     int64_t last_seen_us;
 } tag_t;
 
@@ -29,7 +29,7 @@ typedef struct {
     tag_t tags[MAX_TAGS];
     uint32_t rx_dropped;
     uint32_t table_full;
-    int near_enter_dbm;          /* NEAR threshold in use; FAR is 5 dB below */
+    int near_enter_dbm;          /* NEAR threshold in use */
     bool pot_ok;                 /* false: pot fault, default threshold in use */    int64_t time_us;
 } report_t;
 

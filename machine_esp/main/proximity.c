@@ -16,8 +16,6 @@
 /* NEAR threshold, not a distance in metres. Used whenever the pot can't be
  * trusted; bench-calibrated starting value. */
 #define NEAR_ENTER_DEFAULT_DBM (-50)
-/* FAR again only this far below the NEAR threshold, to stop flickering. */
-#define NEAR_HYSTERESIS_DB 5
 /* Yellow warns before the trigger, following the potentiometer threshold. */
 #define WARNING_MARGIN_DB 10
 /* Threshold pot on GPIO 34. It must be ADC1: ADC2 is unusable while the radio is on. */
@@ -142,8 +140,7 @@ static void apply_observation(report_t *state, const observation_t *sample)
     }
     if (!match && free_slot) {
         match = free_slot;
-        *match = (tag_t){.active = true, .filtered_rssi = sample->rssi,
-                         .near = sample->rssi >= enter_dbm};
+        *match = (tag_t){.active = true, .filtered_rssi = sample->rssi};
         memcpy(match->mac, sample->mac, sizeof(match->mac));
     }
     if (!match) {
@@ -153,17 +150,9 @@ static void apply_observation(report_t *state, const observation_t *sample)
     match->rssi = sample->rssi;
     match->filtered_rssi += RSSI_FILTER_ALPHA * (sample->rssi - match->filtered_rssi);
     match->last_seen_us = sample->received_us;
-    if (match->filtered_rssi >= enter_dbm) {
-        match->near = true;
-    } else if (match->filtered_rssi <= enter_dbm - NEAR_HYSTERESIS_DB) {
-        match->near = false;
-    }
+    match->near = match->filtered_rssi >= enter_dbm;
     const int warning_dbm = enter_dbm - WARNING_MARGIN_DB;
-    if (match->filtered_rssi >= warning_dbm) {
-        match->warning = true;
-    } else if (match->filtered_rssi <= warning_dbm - NEAR_HYSTERESIS_DB) {
-        match->warning = false;
-    }
+    match->warning = match->filtered_rssi >= warning_dbm;
 }
 
 static void proximity_task(void *arg)

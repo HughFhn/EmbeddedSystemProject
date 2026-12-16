@@ -37,10 +37,10 @@ I (...) machine: active_tags=2/16 near_at=-50 dBm (pot) rx_dropped=0 table_full=
 
 ## Proximity and threshold pot
 
-RSSI is a rough proximity signal, not a distance. Each tag's RSSI is smoothed (`filtered += 0.15 * (raw - filtered)`, `RSSI_FILTER_ALPHA`), and states use the filtered value with 5 dB hysteresis:
+Each tag's RSSI is smoothed (`filtered += 0.15 * (raw - filtered)`, `RSSI_FILTER_ALPHA`). The firmware compares the filtered value to the same threshold in both directions.
 
-- **NEAR** at or above the threshold; back to FAR at 5 dB below it.
-- **Warning** at or above 10 dB below the threshold; off at 15 dB below it.
+- **NEAR** is active at or above the potentiometer threshold and clears below it.
+- **Warning** is active at or above its threshold and clears below it. The warning threshold is 10 dB below the NEAR threshold.
 
 A potentiometer on GPIO 34 sets the threshold from -30 dBm (low end) to -80 dBm (high end, largest stop zone). It is read every 100 ms; each tag's state follows at its next beacon. Wire the outer legs to 3.3 V and GND and add 100 kΩ from GPIO 34 to GND, so every single broken wire lands on a safe value:
 
